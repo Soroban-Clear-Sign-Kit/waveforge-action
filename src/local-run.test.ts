@@ -51,6 +51,7 @@ describe("examples/events/issue-opened.json", () => {
         rpcUrl: undefined,
         offline: false,
         comment: false,
+        dryRun: false,
         failOnLowScore: true,
         githubToken: "",
       },
@@ -87,8 +88,9 @@ describe("scripts/local-run.mjs", () => {
 
     expect(res.status).toBe(0);
     expect(res.stdout).toContain("waveforge-action ready");
-    expect(res.stdout).toContain("::set-output name=score::");
-    expect(res.stdout).toContain("::set-output name=report-json::");
+    expect(res.stdout).toContain("--- GITHUB_OUTPUT ---");
+    expect(res.stdout).toContain("score=");
+    expect(res.stdout).toContain("report-json=");
     expect(res.stdout).toContain("--- GITHUB_STEP_SUMMARY ---");
     expect(res.stdout).toContain("## WaveForge Repository Report");
     expect(res.stdout).toContain("| SKIP | R8 |");
@@ -106,10 +108,38 @@ describe("scripts/local-run.mjs", () => {
 
     expect(res.status).toBe(0);
     expect(res.stdout).toContain("waveforge-action ready");
-    expect(res.stdout).toContain("::set-output name=score::100");
-    expect(res.stdout).toContain("::set-output name=suggested-complexity::High");
-    expect(res.stdout).toContain("::set-output name=report-json::");
+    expect(res.stdout).toContain("--- GITHUB_OUTPUT ---");
+    expect(res.stdout).toContain("score=100");
+    expect(res.stdout).toContain("suggested-complexity=High");
+    expect(res.stdout).toContain("report-json=");
     expect(res.stdout).toContain("--- GITHUB_STEP_SUMMARY ---");
+  });
+
+  it("supports --json structured output on the Soroban fixture workspace", () => {
+    const sorobanFixture = resolve(repoRoot, "examples", "fixtures", "soroban-repo");
+    const res = spawnSync(
+      process.execPath,
+      [localRunScript, "--mode", "repo", "--offline", "true", "--json", sorobanFixture],
+      {
+        cwd: repoRoot,
+        encoding: "utf8",
+      },
+    );
+
+    expect(res.status).toBe(0);
+    const parsed = JSON.parse(res.stdout) as {
+      exitCode: number;
+      outputs: Record<string, string>;
+      annotations: unknown[];
+      summary: string;
+    };
+    expect(parsed.exitCode).toBe(0);
+    expect(parsed.outputs["score"]).toBe("100");
+    expect(parsed.summary).toContain("## WaveForge Repository Report");
+    const report = JSON.parse(parsed.outputs["report-json"] ?? "{}") as {
+      results: Array<{ id: string; status: string }>;
+    };
+    expect(report.results.find((r) => r.id === "R7")?.status).toBe("pass");
   });
 
   it("forwards hyphenated INPUT_* flags and propagates failure exit code", () => {
