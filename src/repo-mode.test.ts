@@ -1,7 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { resolve } from "node:path";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import type * as core from "@actions/core";
-import { runRepoMode, parseFileLine, type RepoModeDeps } from "./repo-mode.js";
+import {
+  runRepoMode,
+  parseFileLine,
+  createCachedRpcClient,
+  type RepoModeDeps,
+  type RpcClientLike,
+} from "./repo-mode.js";
 import type { ActionInputs } from "./inputs.js";
 import type { Report } from "waveforge-stellar";
 
@@ -23,6 +31,21 @@ describe("parseFileLine", () => {
   it("returns null when no line number is present", () => {
     expect(parseFileLine("README.md")).toBeNull();
     expect(parseFileLine("missing file path")).toBeNull();
+  });
+
+  it("handles Windows drive paths and rejects invalid line numbers or URLs", () => {
+    expect(parseFileLine("C:\\repo\\src\\lib.rs:42")).toEqual({
+      file: "C:\\repo\\src\\lib.rs",
+      line: 42,
+    });
+    expect(parseFileLine("C:\\repo\\src\\lib.rs:42:9")).toEqual({
+      file: "C:\\repo\\src\\lib.rs",
+      line: 42,
+    });
+    expect(parseFileLine("README.md:0")).toBeNull();
+    expect(parseFileLine(":42")).toBeNull();
+    expect(parseFileLine("src/lib.rs:10:20:30")).toBeNull();
+    expect(parseFileLine("https://soroban-testnet.stellar.org:443")).toBeNull();
   });
 });
 
@@ -72,6 +95,7 @@ describe("runRepoMode", () => {
       rpcUrl: undefined,
       offline: true,
       comment: true,
+      dryRun: false,
       failOnLowScore: false,
       githubToken: "ghp_dummy_token",
     };
@@ -245,5 +269,126 @@ describe("runRepoMode", () => {
     expect(mockCore.setFailed).toHaveBeenCalledWith(
       expect.stringContaining("Repository readiness score 50 is below the minimum threshold 70"),
     );
+  });
+
+  it("verifies Soroban fixture R7 passes and caches R8 RPC ledger lookups across runs", async () => {
+    const sorobanFixtureRoot = resolve(
+      import.meta.dirname,
+      "..",
+      "examples",
+      "fixtures",
+      "soroban-repo",
+    );
+    const cacheDir = mkdtempSync(join(tmpdir(), "waveforge-rpc-cache-test-"));
+
+    try {
+      const getLedgerEntries = vi.fn().mockImplementation(async (...keys: Array<{ toXdr: (fmt: string) => string }>) => ({
+        latestLedger: 500000,
+        entries: keys.map((key) => ({
+          key,
+          liveUntilLedgerSeq: 600000,
+          val: {
+            value: {
+              val: {
+                type: "scvContractInstance",
+                value: {
+                  executable: {
+                    type: "contractExecutableStellarAsset",
+                  },
+                },
+              },
+            },
+          },
+        })),
+      }));
+
+      const mockRpc = { getLedgerEntries } as unknown as RpcClientLike;
+      defaultInputs.offline = false;
+
+      const deps: RepoModeDeps = {
+        core: mockCore as unknown as typeof core,
+        workspaceRoot: sorobanFixtureRoot,
+        rpc: mockRpc,
+        cacheDir,
+      };
+
+      const firstReport = await runRepoMode(defaultInputs, deps);
+      const secondReport = await runRepoMode(defaultInputs, deps);
+
+      expect(firstReport?.results.find((r) => r.id === "R7")?.status).toBe("pass");
+      expect(firstReport?.results.find((r) => r.id === "R8")?.status).toBe("pass");
+      expect(secondReport?.results.find((r) => r.id === "R8")?.status).toBe("pass");
+      expect(getLedgerEntries).toHaveBeenCalledTimes(1);
+    } finally {
+      rmSync(cacheDir, { recursive: true, force: true });
+    }
+  });
+
+  it("createCachedRpcClient falls back to inner client when cacheDir and RUNNER_TEMP are unset", async () => {
+    const origTemp = process.env.RUNNER_TEMP;
+    delete process.env.RUNNER_TEMP;
+    try {
+      const inner = {
+        getLedgerEntries: vi.fn().mockResolvedValue({ latestLedger: 1, entries: [] }),
+      } as unknown as RpcClientLike;
+      const wrapped = createCachedRpcClient(inner, { network: "testnet" });
+      expect(wrapped).toBe(inner);
+    } finally {
+      if (origTemp !== undefined) {
+        process.env.RUNNER_TEMP = origTemp;
+      }
+    }
+  });
+
+  it.skipIf(process.env.WAVEFORGE_LIVE_TESTNET !== "1")(
+    "live Stellar Testnet: verifies Soroban fixture R7 and R8 on-chain via Soroban RPC",
+    async () => {
+      const sorobanFixtureRoot = resolve(
+        import.meta.dirname,
+        "..",
+        "examples",
+        "fixtures",
+        "soroban-repo",
+      );
+      defaultInputs.offline = false;
+      defaultInputs.network = "testnet";
+
+      const report = await runRepoMode(defaultInputs, {
+        core: mockCore as unknown as typeof core,
+        workspaceRoot: sorobanFixtureRoot,
+      });
+
+      expect(report).toBeDefined();
+      expect(report?.results.find((r) => r.id === "R7")?.status).toBe("pass");
+      expect(report?.results.find((r) => r.id === "R8")?.status).toBe("pass");
+      expect(report?.score).toBe(100);
+    },
+    20000,
+  );
+});
+
+describe("parseFileLine fuzz", () => {
+  it("never throws and always returns positive integer lines for valid inputs", () => {
+    const prefixes = [
+      "src/lib.rs",
+      "contracts/escrow/src/lib.rs",
+      "C:\\Users\\dev\\contract.rs",
+      "https://soroban-testnet.stellar.org",
+      "",
+      "   ",
+      "a:b",
+    ];
+    const suffixes = ["", ":0", ":1", ":42", ":42:7", ":10:20:30", ":-5", ":abc", ":"];
+
+    for (const prefix of prefixes) {
+      for (const suffix of suffixes) {
+        const parsed = parseFileLine(`${prefix}${suffix}`);
+        if (parsed !== null) {
+          expect(parsed.file.length).toBeGreaterThan(0);
+          expect(Number.isSafeInteger(parsed.line)).toBe(true);
+          expect(parsed.line).toBeGreaterThanOrEqual(1);
+        }
+      }
+    }
   });
 });
