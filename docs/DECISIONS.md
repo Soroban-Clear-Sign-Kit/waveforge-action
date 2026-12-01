@@ -9,3 +9,5 @@
 | 2026-10-29 | Upstream API doc fetch fallback | v0.1.0 tag returned 404; fetched from main branch of Soroban-Clear-Sign-Kit/waveforge |
 | 2026-10-29 | Bundle format ESM | dist/index.js with createRequire banner runs successfully under Node 20 |
 | 2026-10-31 | Local-run CLI argument mapping | Positional `.json` or `--event` sets `GITHUB_EVENT_PATH` (defaulting to `examples/events/issue-opened.json` in issue mode); positional directory or `--workspace` sets `GITHUB_WORKSPACE` (defaulting to `cwd`); other `--<flag>` flags map to `INPUT_<FLAG>` preserving hyphens to match `@actions/core` |
+| 2026-12-01 | Soroban fixture path `examples/fixtures/soroban-repo` | Placed under `fixtures/` so `waveforge-stellar` `R7` skips it when `waveforge-action` runs `self-test.yml` on `.`, while running directly on the fixture exercises both `R7` and live Stellar Testnet `R8` |
+| 2026-12-01 | Deterministic fuzz tests without new dependencies | Implemented pure TypeScript fuzz/property tests in existing Vitest suites to respect AGENTS.md rule 4 (no unapproved dependencies) |

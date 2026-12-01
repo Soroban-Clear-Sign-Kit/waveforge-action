@@ -19,7 +19,7 @@ WaveForge Action runs Soroban and repository readiness checks on GitHub reposito
 ## 3. Testing
 
 - **Unit tests**: Run `pnpm test` to execute Vitest unit tests. Unit tests mock `@actions/core` and `@actions/github` to test logic in isolation.
-- **Local full runs**: Use `scripts/local-run.mjs` (introduced in step 08) for end-to-end local runs simulating GitHub Actions workflows outside CI.
+- **Local full runs**: Use `scripts/local-run.mjs` for end-to-end local runs simulating GitHub Actions workflows outside CI.
 - **Sandbox repository flow**: Test against sandbox repositories to verify check execution, summary generation, and issue comment updates under real-world conditions.
 
 ## 4. Scope

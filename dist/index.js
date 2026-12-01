@@ -87496,8 +87496,10 @@ function getOctokit(token, options, ...additionalPlugins) {
 function readInputs() {
   try {
     const modeRaw = getInput("mode") || "issue";
-    if (modeRaw !== "issue" && modeRaw !== "repo") {
-      setFailed(`Invalid mode: "${modeRaw}". Must be "issue" or "repo".`);
+    if (modeRaw !== "issue" && modeRaw !== "repo" && modeRaw !== "pull_request") {
+      setFailed(
+        `Invalid mode: "${modeRaw}". Must be "issue", "repo", or "pull_request".`
+      );
       return null;
     }
     const minScoreRaw = getInput("min-score") || "70";
@@ -87515,14 +87517,32 @@ function readInputs() {
       );
       return null;
     }
+    const offline = getInput("offline") ? getBooleanInput("offline") : false;
+    const comment = getInput("comment") ? getBooleanInput("comment") : true;
+    const dryRun = getInput("dry-run") ? getBooleanInput("dry-run") : false;
+    const failOnLowScore = getInput("fail-on-low-score") ? getBooleanInput("fail-on-low-score") : false;
     const rpcUrl = getInput("rpc-url") || void 0;
-    if (networkRaw === "mainnet" && !rpcUrl) {
+    if (rpcUrl) {
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(rpcUrl);
+      } catch {
+        setFailed(
+          `Invalid rpc-url: "${rpcUrl}". Must be a valid http(s) URL.`
+        );
+        return null;
+      }
+      if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+        setFailed(
+          `Invalid rpc-url: "${rpcUrl}". Must use http:// or https:// protocol.`
+        );
+        return null;
+      }
+    }
+    if (networkRaw === "mainnet" && !offline && !rpcUrl) {
       setFailed('Network "mainnet" requires an explicit "rpc-url" input.');
       return null;
     }
-    const offline = getInput("offline") ? getBooleanInput("offline") : false;
-    const comment = getInput("comment") ? getBooleanInput("comment") : true;
-    const failOnLowScore = getInput("fail-on-low-score") ? getBooleanInput("fail-on-low-score") : false;
     const githubToken = getInput("github-token");
     if (githubToken) {
       setSecret(githubToken);
@@ -87534,6 +87554,7 @@ function readInputs() {
       rpcUrl,
       offline,
       comment,
+      dryRun,
       failOnLowScore,
       githubToken
     };
@@ -89934,6 +89955,20 @@ async function runIssueLint(markdown, options) {
 // src/issue-mode.ts
 var MARKER = "<!-- waveforge -->";
 var WAVEFORGE_VERSION = "0.1.0";
+function formatGitHubApiError(error2, action) {
+  const status = typeof error2 === "object" && error2 !== null && "status" in error2 ? error2.status : void 0;
+  const message = error2 instanceof Error ? error2.message : String(error2);
+  if (status === 403) {
+    return `GitHub API returned 403 Forbidden while ${action}. Ensure the workflow grants 'permissions: issues: write' (note: pull_request workflows from forks receive a read-only GITHUB_TOKEN). Details: ${message}`;
+  }
+  if (status === 404) {
+    return `GitHub API returned 404 Not Found while ${action}. Verify the repository, issue number, and token scope. Details: ${message}`;
+  }
+  if (typeof status === "number") {
+    return `GitHub API returned HTTP ${status} while ${action}: ${message}`;
+  }
+  return `GitHub API error while ${action}: ${message}`;
+}
 function buildCommentBody(report) {
   const sections = [MARKER, formatMarkdown(report)];
   const complexity = report.meta?.suggestedComplexity;
@@ -89975,6 +90010,18 @@ async function runIssueMode(inputs, deps) {
     );
     return void 0;
   }
+  if (issue2.state === "closed") {
+    actualCore.info(
+      `Skipping issue #${issue2.number ?? "unknown"}: issue is closed.`
+    );
+    return void 0;
+  }
+  if (issue2.user?.type === "Bot") {
+    actualCore.info(
+      `Skipping issue #${issue2.number ?? "unknown"}: authored by bot account "${issue2.user.login ?? "unknown"}".`
+    );
+    return void 0;
+  }
   const title = issue2.title;
   const body = issue2.body ?? "";
   const report = await runIssueLint(body, { title });
@@ -89984,43 +90031,64 @@ async function runIssueMode(inputs, deps) {
     report.meta?.suggestedComplexity ?? ""
   );
   actualCore.setOutput("report-json", formatJson(report));
-  if (inputs.comment) {
+  if (inputs.dryRun) {
+    actualCore.info(
+      `[dry-run] Skipping GitHub comment API calls for issue #${issue2.number ?? "unknown"}. Preview:
+${buildCommentBody(report)}`
+    );
+  } else if (inputs.comment) {
     if (!inputs.githubToken && !deps?.octokit) {
       actualCore.setFailed("GitHub token is required to create or update issue comments.");
       return void 0;
     }
     const actualOctokit = deps?.octokit ?? getOctokit(inputs.githubToken);
-    const { owner, repo } = actualContext.repo;
+    let owner;
+    let repo;
+    try {
+      ({ owner, repo } = actualContext.repo);
+    } catch (error2) {
+      actualCore.setFailed(
+        `Repository context missing (GITHUB_REPOSITORY): ${error2 instanceof Error ? error2.message : String(error2)}`
+      );
+      return void 0;
+    }
     const issueNumber = issue2.number;
     if (!issueNumber) {
       actualCore.setFailed("Issue number missing from context payload.");
       return void 0;
     }
     const commentBody = buildCommentBody(report);
-    const existingCommentId = await findExistingComment(
-      actualOctokit,
-      owner,
-      repo,
-      issueNumber
-    );
-    if (existingCommentId !== void 0) {
-      await actualOctokit.rest.issues.updateComment({
+    try {
+      const existingCommentId = await findExistingComment(
+        actualOctokit,
         owner,
         repo,
-        comment_id: existingCommentId,
-        body: commentBody
-      });
-      actualCore.info(
-        `Updated existing comment ${existingCommentId} on issue #${issueNumber}`
+        issueNumber
       );
-    } else {
-      await actualOctokit.rest.issues.createComment({
-        owner,
-        repo,
-        issue_number: issueNumber,
-        body: commentBody
-      });
-      actualCore.info(`Created new comment on issue #${issueNumber}`);
+      if (existingCommentId !== void 0) {
+        await actualOctokit.rest.issues.updateComment({
+          owner,
+          repo,
+          comment_id: existingCommentId,
+          body: commentBody
+        });
+        actualCore.info(
+          `Updated existing comment ${existingCommentId} on issue #${issueNumber}`
+        );
+      } else {
+        await actualOctokit.rest.issues.createComment({
+          owner,
+          repo,
+          issue_number: issueNumber,
+          body: commentBody
+        });
+        actualCore.info(`Created new comment on issue #${issueNumber}`);
+      }
+    } catch (error2) {
+      actualCore.setFailed(
+        formatGitHubApiError(error2, `commenting on issue #${issueNumber}`)
+      );
+      return void 0;
     }
   }
   if (inputs.failOnLowScore && report.score < inputs.minScore) {
@@ -90031,14 +90099,243 @@ async function runIssueMode(inputs, deps) {
   return report;
 }
 
+// src/pr-mode.ts
+var CLOSING_ISSUE_REGEX = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)\b/gi;
+function extractLinkedIssueNumbers(body) {
+  const seen = /* @__PURE__ */ new Set();
+  const numbers = [];
+  CLOSING_ISSUE_REGEX.lastIndex = 0;
+  let match;
+  while ((match = CLOSING_ISSUE_REGEX.exec(body)) !== null) {
+    const raw = match[1];
+    if (!raw) {
+      continue;
+    }
+    const parsed = Number.parseInt(raw, 10);
+    if (Number.isSafeInteger(parsed) && parsed > 0 && !seen.has(parsed)) {
+      seen.add(parsed);
+      numbers.push(parsed);
+    }
+  }
+  return numbers;
+}
+function formatPrGitHubError(error2, issueNumber) {
+  const status = typeof error2 === "object" && error2 !== null && "status" in error2 ? error2.status : void 0;
+  const message = error2 instanceof Error ? error2.message : String(error2);
+  if (status === 403) {
+    return `GitHub API returned 403 Forbidden while fetching linked issue #${issueNumber}. Ensure the workflow grants 'permissions: issues: read'. Details: ${message}`;
+  }
+  if (status === 404) {
+    return `Linked issue #${issueNumber} was not found (HTTP 404). Verify the issue number in the pull request description. Details: ${message}`;
+  }
+  return `Failed to fetch linked issue #${issueNumber} from GitHub API: ${message}`;
+}
+async function runPullRequestMode(inputs, deps) {
+  const actualCore = deps?.core ?? core_exports;
+  const actualContext = deps?.context ?? context2;
+  const pr = actualContext.payload.pull_request;
+  if (!pr || typeof pr.number !== "number") {
+    actualCore.setFailed(
+      'Pull request payload missing from context. Expected a "pull_request" event with payload.pull_request.'
+    );
+    return void 0;
+  }
+  const linkedNumbers = extractLinkedIssueNumbers(pr.body ?? "");
+  const linkedIssueNumber = linkedNumbers[0];
+  if (linkedIssueNumber === void 0) {
+    actualCore.warning(
+      `Pull request #${pr.number} does not contain a closing issue reference (e.g., "Closes #123"). Skipping linked-issue lint.`
+    );
+    return void 0;
+  }
+  if (!inputs.githubToken && !deps?.octokit) {
+    actualCore.setFailed(
+      "GitHub token is required to fetch the linked issue in pull_request mode."
+    );
+    return void 0;
+  }
+  let owner;
+  let repo;
+  try {
+    ({ owner, repo } = actualContext.repo);
+  } catch (error2) {
+    actualCore.setFailed(
+      `Repository context missing (GITHUB_REPOSITORY): ${error2 instanceof Error ? error2.message : String(error2)}`
+    );
+    return void 0;
+  }
+  const actualOctokit = deps?.octokit ?? getOctokit(inputs.githubToken);
+  let linkedIssue;
+  try {
+    const response = await actualOctokit.rest.issues.get({
+      owner,
+      repo,
+      issue_number: linkedIssueNumber
+    });
+    linkedIssue = response.data;
+  } catch (error2) {
+    actualCore.setFailed(formatPrGitHubError(error2, linkedIssueNumber));
+    return void 0;
+  }
+  const report = await runIssueLint(linkedIssue.body ?? "", {
+    title: linkedIssue.title
+  });
+  const markdown = formatMarkdown(report);
+  if (inputs.dryRun) {
+    actualCore.info(
+      `[dry-run] Linked issue #${linkedIssueNumber} lint report:
+${markdown}`
+    );
+  }
+  await actualCore.summary.addRaw(markdown, true).write();
+  actualCore.setOutput("score", String(report.score));
+  actualCore.setOutput(
+    "suggested-complexity",
+    report.meta?.suggestedComplexity ?? ""
+  );
+  actualCore.setOutput("report-json", formatJson(report));
+  if (inputs.failOnLowScore && report.score < inputs.minScore) {
+    actualCore.setFailed(
+      `Linked issue #${linkedIssueNumber} readiness score ${report.score} is below the minimum threshold ${inputs.minScore}.`
+    );
+  }
+  return report;
+}
+
 // src/repo-mode.ts
+import { createHash } from "crypto";
+import { existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, writeFileSync } from "fs";
+import { join as join3 } from "path";
+function serializeLedgerEntry(entry) {
+  const cached = {
+    keyXdr: entry.key.toXdr("base64"),
+    liveUntilLedgerSeq: entry.liveUntilLedgerSeq,
+    lastModifiedLedgerSeq: entry.lastModifiedLedgerSeq
+  };
+  try {
+    const valUnknown = entry.val;
+    const scv = valUnknown?.value?.val;
+    if (scv?.type === "scvContractInstance") {
+      const exec2 = scv.value?.executable;
+      if (exec2?.type === "contractExecutableWasm" && exec2.wasmHash?.value) {
+        cached.executableType = "contractExecutableWasm";
+        cached.wasmHashHex = Buffer.from(exec2.wasmHash.value).toString("hex");
+      } else if (exec2?.type === "contractExecutableStellarAsset") {
+        cached.executableType = "contractExecutableStellarAsset";
+      }
+    }
+  } catch {
+  }
+  return cached;
+}
+function deserializeLedgerEntry(cached, keyByXdr) {
+  const matchedKey = keyByXdr.get(cached.keyXdr) ?? {
+    toXdr: () => cached.keyXdr
+  };
+  let valObj = {};
+  if (cached.executableType === "contractExecutableWasm" && cached.wasmHashHex) {
+    valObj = {
+      value: {
+        val: {
+          type: "scvContractInstance",
+          value: {
+            executable: {
+              type: "contractExecutableWasm",
+              wasmHash: { value: Buffer.from(cached.wasmHashHex, "hex") }
+            }
+          }
+        }
+      }
+    };
+  } else if (cached.executableType === "contractExecutableStellarAsset") {
+    valObj = {
+      value: {
+        val: {
+          type: "scvContractInstance",
+          value: {
+            executable: {
+              type: "contractExecutableStellarAsset"
+            }
+          }
+        }
+      }
+    };
+  }
+  return {
+    key: matchedKey,
+    val: valObj,
+    liveUntilLedgerSeq: cached.liveUntilLedgerSeq,
+    lastModifiedLedgerSeq: cached.lastModifiedLedgerSeq
+  };
+}
+function createCachedRpcClient(inner, options) {
+  const baseDir = options.cacheDir ?? process.env.RUNNER_TEMP;
+  if (!baseDir) {
+    return inner;
+  }
+  const cacheFolder = join3(baseDir, "waveforge-rpc-cache");
+  return {
+    async getLedgerEntries(...keys) {
+      const keyByXdr = /* @__PURE__ */ new Map();
+      const keyXdrs = [];
+      for (const key of keys) {
+        const xdrStr = key.toXdr("base64");
+        keyXdrs.push(xdrStr);
+        keyByXdr.set(xdrStr, key);
+      }
+      const hash2 = createHash("sha256").update(
+        JSON.stringify({
+          network: options.network,
+          rpcUrl: options.rpcUrl ?? "",
+          keys: keyXdrs
+        })
+      ).digest("hex");
+      const cacheFile = join3(cacheFolder, `${hash2}.json`);
+      if (existsSync3(cacheFile)) {
+        try {
+          const parsed = JSON.parse(
+            readFileSync2(cacheFile, "utf8")
+          );
+          if (typeof parsed.latestLedger === "number" && Array.isArray(parsed.entries)) {
+            return {
+              latestLedger: parsed.latestLedger,
+              entries: parsed.entries.map(
+                (entry) => deserializeLedgerEntry(entry, keyByXdr)
+              )
+            };
+          }
+        } catch {
+        }
+      }
+      const response = await inner.getLedgerEntries(...keys);
+      try {
+        mkdirSync(cacheFolder, { recursive: true });
+        const payload = {
+          latestLedger: response.latestLedger,
+          entries: (response.entries ?? []).map(serializeLedgerEntry)
+        };
+        writeFileSync(cacheFile, JSON.stringify(payload), "utf8");
+      } catch {
+      }
+      return response;
+    }
+  };
+}
 function parseFileLine(evidenceStr) {
-  const match = /^(.*?):(\d+)(?::\d+)?$/.exec(evidenceStr.trim());
+  const trimmed = evidenceStr.trim();
+  if (!trimmed || /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) {
+    return null;
+  }
+  const match = /^(.+?):(\d+)(?::(\d+))?$/.exec(trimmed);
   if (match && match[1] && match[2]) {
+    const file = match[1].trim();
+    if (!file || /:\d+$/.test(file)) {
+      return null;
+    }
     const lineNum = Number.parseInt(match[2], 10);
-    if (!Number.isNaN(lineNum)) {
+    if (Number.isSafeInteger(lineNum) && lineNum >= 1) {
       return {
-        file: match[1],
+        file,
         line: lineNum
       };
     }
@@ -90055,10 +90352,16 @@ async function runRepoMode(inputs, deps) {
     return void 0;
   }
   const checkFn = deps?.runRepoChecks ?? runRepoChecks;
+  const cachedRpc = deps?.rpc ? createCachedRpcClient(deps.rpc, {
+    network: inputs.network,
+    rpcUrl: inputs.rpcUrl,
+    cacheDir: deps.cacheDir
+  }) : void 0;
   const report = await checkFn(root, {
     network: inputs.network,
     rpcUrl: inputs.rpcUrl,
-    offline: inputs.offline
+    offline: inputs.offline,
+    ...cachedRpc ? { rpc: cachedRpc } : {}
   });
   await actualCore.summary.addRaw(formatMarkdown(report), true).write();
   for (const result of report.results) {
@@ -90097,19 +90400,29 @@ async function runRepoMode(inputs, deps) {
 
 // src/index.ts
 async function run() {
-  const inputs = readInputs();
-  if (!inputs) {
-    return;
-  }
-  info("waveforge-action ready");
-  if (inputs.mode === "issue") {
-    const octokit = inputs.githubToken ? getOctokit(inputs.githubToken) : void 0;
-    await runIssueMode(
-      inputs,
-      octokit ? { core: core_exports, context: context2, octokit } : void 0
-    );
-  } else {
-    await runRepoMode(inputs, { core: core_exports });
+  try {
+    const inputs = readInputs();
+    if (!inputs) {
+      return;
+    }
+    info("waveforge-action ready");
+    if (inputs.mode === "issue") {
+      const octokit = inputs.githubToken ? getOctokit(inputs.githubToken) : void 0;
+      await runIssueMode(
+        inputs,
+        octokit ? { core: core_exports, context: context2, octokit } : void 0
+      );
+    } else if (inputs.mode === "pull_request") {
+      const octokit = inputs.githubToken ? getOctokit(inputs.githubToken) : void 0;
+      await runPullRequestMode(
+        inputs,
+        octokit ? { core: core_exports, context: context2, octokit } : { core: core_exports, context: context2 }
+      );
+    } else {
+      await runRepoMode(inputs, { core: core_exports });
+    }
+  } catch (error2) {
+    setFailed(error2 instanceof Error ? error2.message : String(error2));
   }
 }
 void run();

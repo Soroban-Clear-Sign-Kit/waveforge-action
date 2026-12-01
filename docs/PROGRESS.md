@@ -101,3 +101,21 @@
   - `pnpm test`: vitest passed all 54 tests across 5 test files (success)
   - `pnpm build`: rebuilt dist/index.js cleanly with zero diff (success)
 - **Open issues**: None
+
+## 2026-12-01 · v0.2.0 Wave Appeal Improvements
+- **What was built**:
+  - Added top-level error handling in `src/index.ts` and actionable GitHub API 403/404 diagnostics in `src/issue-mode.ts` and `src/pr-mode.ts`.
+  - Validated `rpc-url` (`http:`/`https:`), allowed `network: mainnet` with `offline: true` without `rpc-url`, fixed `parseFileLine` (`line >= 1`, URL and multi-colon rejection, Windows drive paths), and added a version-sync test for `WAVEFORGE_VERSION`.
+  - Added realistic Soroban fixture workspace (`examples/fixtures/soroban-repo/`) with `soroban-sdk` crate, Soroban CI workflow, and canonical Stellar Testnet native XLM SAC (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`).
+  - Implemented file-backed Soroban RPC ledger cache (`createCachedRpcClient` in `src/repo-mode.ts`) under `RUNNER_TEMP`, plus opt-in live Stellar Testnet verification test (`WAVEFORGE_LIVE_TESTNET=1`).
+  - Added bot and closed-issue skipping in `src/issue-mode.ts`, `dry-run` preview input in `action.yml`/`src/inputs.ts`/`src/issue-mode.ts`, and `pull_request` linked-issue linting mode in `src/pr-mode.ts`.
+  - Upgraded `scripts/local-run.mjs` to use a temporary `GITHUB_OUTPUT` file, parse workflow annotations, and support `--json` output.
+  - Added end-to-end HTTP integration test suite (`src/github-api-integration.test.ts`) against an ephemeral local GitHub REST API server and deterministic fuzz tests for `readInputs`, `parseFileLine`, and `extractLinkedIssueNumbers`.
+  - Updated `README.md` (5-minute local demo, architecture diagram, Known Limitations, updated inputs/permissions), `CONTRIBUTING.md`, `CHANGELOG.md` (`0.2.0`), and `package.json` (`0.2.0`); rebuilt `dist/index.js`.
+- **Commands run with results**:
+  - `.\node_modules\.bin\tsup.cmd`: rebuilt `dist/index.js` (3.18 MB) (success)
+  - `.\node_modules\.bin\eslint.cmd .`: 0 errors (success)
+  - `.\node_modules\.bin\tsc.cmd --noEmit`: 0 errors (success)
+  - `.\node_modules\.bin\vitest.cmd run`: 7 test files passed, 81 passed, 1 skipped (opt-in live Testnet) (success)
+  - `WAVEFORGE_LIVE_TESTNET=1 .\node_modules\.bin\vitest.cmd run src/repo-mode.test.ts`: 14/14 passed including live Stellar Testnet `R7` + `R8` on-chain RPC check (1436ms) (success)
+- **Open issues**: None (commits, release tags `v0.2.0`/`v1`, and GitHub issue triage awaiting user approval per `AGENTS.md` rule 9).

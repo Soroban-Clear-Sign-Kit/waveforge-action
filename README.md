@@ -81,12 +81,13 @@ jobs:
 
 | Input | Description | Required | Default |
 | :--- | :--- | :--- | :--- |
-| `mode` | Execution mode (`'issue'` or `'repo'`) | `false` | `"issue"` |
+| `mode` | Execution mode (`'issue'`, `'repo'`, or `'pull_request'`) | `false` | `"issue"` |
 | `min-score` | Minimum readiness score threshold (`0-100`) | `false` | `"70"` |
 | `network` | Target Stellar network (`'testnet'` or `'mainnet'`) | `false` | `"testnet"` |
-| `rpc-url` | Explicit Soroban RPC URL (required when targeting `mainnet`) | `false` | `""` |
+| `rpc-url` | Explicit Soroban RPC URL (required when targeting `mainnet` unless `offline: "true"`) | `false` | `""` |
 | `offline` | Skip network RPC calls and mark network checks as skipped | `false` | `"false"` |
 | `comment` | Whether to create or update diagnostic comment on the issue | `false` | `"true"` |
+| `dry-run` | Preview comments and summaries without creating or updating GitHub comments | `false` | `"false"` |
 | `fail-on-low-score` | Fail the workflow step if score is below `min-score` | `false` | `"false"` |
 | `github-token` | GitHub token for GitHub API interactions | `false` | `"${{ github.token }}"` |
 
@@ -108,8 +109,72 @@ WaveForge Action follows the principle of least privilege:
 
 | Mode | Required Permission | Reason |
 | :--- | :--- | :--- |
-| `issue` | `issues: write` | Reads the issue payload and creates or updates a single sticky comment (`<!-- waveforge -->`) on the issue. |
+| `issue` | `issues: write` | Reads the issue payload and creates or updates a single sticky comment (`<!-- waveforge -->`) on the issue. Closed issues and `Bot`-authored issues are automatically skipped. |
 | `repo` | `contents: read` | Allows `actions/checkout@v4` to check out repository files for inspection and writes the job summary. |
+| `pull_request` | `issues: read` | Extracts the first closing issue reference (`Closes #N`, `Fixes #N`, `Resolves #N`) from the PR body, fetches the linked issue, and writes the lint report to the job summary. |
+
+---
+
+## Try It Locally in Under 5 Minutes
+
+You can run the compiled action bundle (`dist/index.js`) locally without creating a GitHub workflow or needing a GitHub token using [`scripts/local-run.mjs`](scripts/local-run.mjs):
+
+```bash
+git clone https://github.com/Soroban-Clear-Sign-Kit/waveforge-action.git
+cd waveforge-action
+pnpm install
+
+# 1. Run repo checks on the included Soroban fixture (offline)
+node scripts/local-run.mjs --mode repo --offline true examples/fixtures/soroban-repo
+
+# 2. Run repo checks with live Stellar Testnet RPC verification (R7 + R8 on-chain)
+node scripts/local-run.mjs --mode repo --network testnet --offline false examples/fixtures/soroban-repo
+
+# 3. Preview issue linting on the sample webhook event (no GitHub API call)
+node scripts/local-run.mjs --mode issue --dry-run true examples/events/issue-opened.json
+```
+
+**Expected output (command #2 — live Stellar Testnet):**
+- `R7` (Soroban Contracts and CI) reports `PASS` for `examples/fixtures/soroban-repo/contracts/escrow/Cargo.toml` and its CI workflow.
+- `R8` (On-Chain Contract Verification) queries `https://soroban-testnet.stellar.org` via `getLedgerEntries` and reports `PASS` for the canonical Stellar Testnet native XLM Stellar Asset Contract (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`).
+- `--- GITHUB_OUTPUT ---` prints `score=100` and `report-json=...`, followed by the formatted Markdown table under `--- GITHUB_STEP_SUMMARY ---`.
+
+You can also run the opt-in live Stellar Testnet integration test directly:
+
+```bash
+WAVEFORGE_LIVE_TESTNET=1 pnpm test
+```
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+  Event["GitHub Event / Workspace"] --> Entry["dist/index.js (src/index.ts)"]
+  Entry --> Inputs["readInputs() (src/inputs.ts)"]
+  Inputs -->|mode: issue| Issue["runIssueMode()"]
+  Inputs -->|mode: repo| Repo["runRepoMode()"]
+  Inputs -->|mode: pull_request| PR["runPullRequestMode()"]
+  Issue --> Lib["waveforge-stellar (runIssueLint / runRepoChecks)"]
+  Repo --> Cache["RUNNER_TEMP RPC Cache"] --> Lib
+  PR --> Lib
+  Lib -->|R8 live check| RPC["Stellar Soroban RPC (testnet / mainnet)"]
+  Issue -->|sticky comment| GH["GitHub REST API (Octokit)"]
+  PR -->|fetch linked issue| GH
+  Repo -->|summary & annotations| GHA["GITHUB_STEP_SUMMARY / GITHUB_OUTPUT"]
+```
+
+- **Strict scope boundary**: `waveforge-action` owns GitHub Actions integration (`action.yml`, input validation, sticky comments, PR linked-issue resolution, job summaries, annotations, and RPC step caching). All readiness rules (`R1`–`R10`, `I1`–`I7`, `S1`–`S3`, `F1`) live upstream in [`waveforge-stellar`](https://github.com/Soroban-Clear-Sign-Kit/waveforge).
+
+---
+
+## Known Limitations
+
+- **Fork pull requests and `GITHUB_TOKEN`**: On `pull_request` events from forks, GitHub provides a read-only `GITHUB_TOKEN`. `repo` mode (`contents: read`) and `pull_request` mode (`issues: read`) work on fork PRs; `issue` mode requires `issues: write` and should only trigger on `issues` events.
+- **Read-only on-chain verification**: `R8` only performs read-only Soroban RPC `getLedgerEntries` lookups to confirm documented contract IDs exist and are not archived. It does not simulate transactions or audit contract security.
+- **Heuristic readiness checks**: Passing WaveForge checks improves repository and issue quality, but does not guarantee acceptance or funding in the Stellar Wave program.
+- **Single linked issue per PR**: `pull_request` mode lints the first closing issue reference (`Closes #N`, `Fixes #N`, `Resolves #N`) found in the pull request description.
 
 ---
 
@@ -167,7 +232,7 @@ Pin workflows to either the major version tag `@v1` or a full semantic version t
   ```
 - **Exact release tag**:
   ```yaml
-  uses: Soroban-Clear-Sign-Kit/waveforge-action@v0.1.0
+  uses: Soroban-Clear-Sign-Kit/waveforge-action@v0.2.0
   ```
 
 ---
