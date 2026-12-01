@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { parse } from "yaml";
 import { resolve } from "node:path";
 import { runIssueLint } from "waveforge-stellar";
+import { WAVEFORGE_VERSION } from "./issue-mode.js";
 
 describe("action.yml", () => {
   const actionPath = resolve(import.meta.dirname, "..", "action.yml");
@@ -42,6 +43,7 @@ describe("action.yml", () => {
     expect(inputs["rpc-url"]).toBeDefined();
     expect(inputs["offline"]?.["default"]).toBe("false");
     expect(inputs["comment"]?.["default"]).toBe("true");
+    expect(inputs["dry-run"]?.["default"]).toBe("false");
     expect(inputs["fail-on-low-score"]?.["default"]).toBe("false");
     expect(inputs["github-token"]?.["default"]).toBe("${{ github.token }}");
   });
@@ -317,5 +319,12 @@ describe("repository documentation audit", () => {
     expect(contributing).not.toContain("file://");
     expect(security).not.toContain("file://");
     expect(readme).not.toContain("file://");
+  });
+
+  it("WAVEFORGE_VERSION matches pinned waveforge-stellar version in package.json", () => {
+    const pkg = JSON.parse(readFileSync(resolve(repoRoot, "package.json"), "utf8")) as {
+      dependencies: Record<string, string>;
+    };
+    expect(WAVEFORGE_VERSION).toBe(pkg.dependencies["waveforge-stellar"]);
   });
 });

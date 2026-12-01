@@ -84,6 +84,7 @@ describe("runIssueMode", () => {
       rpcUrl: undefined,
       offline: false,
       comment: true,
+      dryRun: false,
       failOnLowScore: false,
       githubToken: "ghp_ultra_secret_test_token_9999",
     };
@@ -260,5 +261,70 @@ describe("runIssueMode", () => {
       const loggedText = JSON.stringify(call);
       expect(loggedText).not.toContain(secretToken);
     }
+  });
+
+  it("skips closed issues without linting or calling GitHub API", async () => {
+    if (mockDeps.context.payload.issue) {
+      mockDeps.context.payload.issue.state = "closed";
+    }
+
+    const report = await runIssueMode(defaultInputs, mockDeps);
+
+    expect(report).toBeUndefined();
+    expect(mockCore.info).toHaveBeenCalledWith(expect.stringContaining("issue is closed"));
+    expect(mockCore.setOutput).not.toHaveBeenCalled();
+    expect(mockOctokit.rest.issues.listComments).not.toHaveBeenCalled();
+    expect(mockOctokit.rest.issues.createComment).not.toHaveBeenCalled();
+  });
+
+  it("skips bot-authored issues without linting or calling GitHub API", async () => {
+    if (mockDeps.context.payload.issue) {
+      mockDeps.context.payload.issue.user = {
+        login: "dependabot[bot]",
+        type: "Bot",
+      };
+    }
+
+    const report = await runIssueMode(defaultInputs, mockDeps);
+
+    expect(report).toBeUndefined();
+    expect(mockCore.info).toHaveBeenCalledWith(
+      expect.stringContaining('authored by bot account "dependabot[bot]"'),
+    );
+    expect(mockCore.setOutput).not.toHaveBeenCalled();
+    expect(mockOctokit.rest.issues.listComments).not.toHaveBeenCalled();
+  });
+
+  it("previews comment and skips GitHub API calls when dry-run is true", async () => {
+    defaultInputs.dryRun = true;
+
+    const report = await runIssueMode(defaultInputs, mockDeps);
+
+    expect(report).toBeDefined();
+    expect(mockCore.setOutput).toHaveBeenCalledWith("score", expect.any(String));
+    expect(mockCore.info).toHaveBeenCalledWith(
+      expect.stringContaining("[dry-run] Skipping GitHub comment API calls"),
+    );
+    expect(mockCore.info).toHaveBeenCalledWith(expect.stringContaining(MARKER));
+    expect(mockOctokit.rest.issues.listComments).not.toHaveBeenCalled();
+    expect(mockOctokit.rest.issues.createComment).not.toHaveBeenCalled();
+    expect(mockOctokit.rest.issues.updateComment).not.toHaveBeenCalled();
+  });
+
+  it("reports actionable error when GitHub API returns 403 Forbidden", async () => {
+    const err403 = Object.assign(new Error("Resource not accessible by integration"), {
+      status: 403,
+    });
+    mockOctokit.rest.issues.listComments.mockRejectedValueOnce(err403);
+
+    const report = await runIssueMode(defaultInputs, mockDeps);
+
+    expect(report).toBeUndefined();
+    expect(mockCore.setFailed).toHaveBeenCalledWith(
+      expect.stringContaining("403 Forbidden"),
+    );
+    expect(mockCore.setFailed).toHaveBeenCalledWith(
+      expect.stringContaining("permissions: issues: write"),
+    );
   });
 });

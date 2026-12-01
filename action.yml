@@ -5,7 +5,7 @@ branding:
   color: "blue"
 inputs:
   mode:
-    description: "Execution mode ('issue' or 'repo')"
+    description: "Execution mode ('issue', 'repo', or 'pull_request')"
     required: false
     default: "issue"
   min-score:
@@ -27,6 +27,10 @@ inputs:
     description: "Whether to create or update diagnostic comment on the issue"
     required: false
     default: "true"
+  dry-run:
+    description: "Preview comments and summaries without creating or updating GitHub comments"
+    required: false
+    default: "false"
   fail-on-low-score:
     description: "Fail the workflow step if score is below min-score"
     required: false

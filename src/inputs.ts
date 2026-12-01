@@ -1,6 +1,6 @@
 import * as core from "@actions/core";
 
-export type Mode = "issue" | "repo";
+export type Mode = "issue" | "repo" | "pull_request";
 export type Network = "testnet" | "mainnet";
 
 export interface ActionInputs {
@@ -10,6 +10,7 @@ export interface ActionInputs {
   rpcUrl?: string;
   offline: boolean;
   comment: boolean;
+  dryRun: boolean;
   failOnLowScore: boolean;
   githubToken: string;
 }
@@ -17,8 +18,10 @@ export interface ActionInputs {
 export function readInputs(): ActionInputs | null {
   try {
     const modeRaw = core.getInput("mode") || "issue";
-    if (modeRaw !== "issue" && modeRaw !== "repo") {
-      core.setFailed(`Invalid mode: "${modeRaw}". Must be "issue" or "repo".`);
+    if (modeRaw !== "issue" && modeRaw !== "repo" && modeRaw !== "pull_request") {
+      core.setFailed(
+        `Invalid mode: "${modeRaw}". Must be "issue", "repo", or "pull_request".`,
+      );
       return null;
     }
 
@@ -39,21 +42,41 @@ export function readInputs(): ActionInputs | null {
       return null;
     }
 
-    const rpcUrl = core.getInput("rpc-url") || undefined;
-    if (networkRaw === "mainnet" && !rpcUrl) {
-      core.setFailed('Network "mainnet" requires an explicit "rpc-url" input.');
-      return null;
-    }
-
     const offline = core.getInput("offline")
       ? core.getBooleanInput("offline")
       : false;
     const comment = core.getInput("comment")
       ? core.getBooleanInput("comment")
       : true;
+    const dryRun = core.getInput("dry-run")
+      ? core.getBooleanInput("dry-run")
+      : false;
     const failOnLowScore = core.getInput("fail-on-low-score")
       ? core.getBooleanInput("fail-on-low-score")
       : false;
+
+    const rpcUrl = core.getInput("rpc-url") || undefined;
+    if (rpcUrl) {
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(rpcUrl);
+      } catch {
+        core.setFailed(
+          `Invalid rpc-url: "${rpcUrl}". Must be a valid http(s) URL.`,
+        );
+        return null;
+      }
+      if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+        core.setFailed(
+          `Invalid rpc-url: "${rpcUrl}". Must use http:// or https:// protocol.`,
+        );
+        return null;
+      }
+    }
+    if (networkRaw === "mainnet" && !offline && !rpcUrl) {
+      core.setFailed('Network "mainnet" requires an explicit "rpc-url" input.');
+      return null;
+    }
 
     const githubToken = core.getInput("github-token");
     if (githubToken) {
@@ -67,6 +90,7 @@ export function readInputs(): ActionInputs | null {
       rpcUrl,
       offline,
       comment,
+      dryRun,
       failOnLowScore,
       githubToken,
     };

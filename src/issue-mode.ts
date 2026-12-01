@@ -11,6 +11,11 @@ export interface IssueContextPayload {
     title?: string;
     body?: string | null;
     number?: number;
+    state?: string;
+    user?: {
+      login?: string;
+      type?: string;
+    };
   };
 }
 
@@ -50,6 +55,25 @@ export interface IssueModeDeps {
     };
   };
   octokit: OctokitLike;
+}
+
+function formatGitHubApiError(error: unknown, action: string): string {
+  const status =
+    typeof error === "object" && error !== null && "status" in error
+      ? (error as { status?: unknown }).status
+      : undefined;
+  const message = error instanceof Error ? error.message : String(error);
+
+  if (status === 403) {
+    return `GitHub API returned 403 Forbidden while ${action}. Ensure the workflow grants 'permissions: issues: write' (note: pull_request workflows from forks receive a read-only GITHUB_TOKEN). Details: ${message}`;
+  }
+  if (status === 404) {
+    return `GitHub API returned 404 Not Found while ${action}. Verify the repository, issue number, and token scope. Details: ${message}`;
+  }
+  if (typeof status === "number") {
+    return `GitHub API returned HTTP ${status} while ${action}: ${message}`;
+  }
+  return `GitHub API error while ${action}: ${message}`;
 }
 
 export function buildCommentBody(report: Report): string {
@@ -107,6 +131,20 @@ export async function runIssueMode(
     return undefined;
   }
 
+  if (issue.state === "closed") {
+    actualCore.info(
+      `Skipping issue #${issue.number ?? "unknown"}: issue is closed.`,
+    );
+    return undefined;
+  }
+
+  if (issue.user?.type === "Bot") {
+    actualCore.info(
+      `Skipping issue #${issue.number ?? "unknown"}: authored by bot account "${issue.user.login ?? "unknown"}".`,
+    );
+    return undefined;
+  }
+
   const title = issue.title;
   const body = issue.body ?? "";
 
@@ -120,14 +158,27 @@ export async function runIssueMode(
   );
   actualCore.setOutput("report-json", formatJson(report));
 
-  if (inputs.comment) {
+  if (inputs.dryRun) {
+    actualCore.info(
+      `[dry-run] Skipping GitHub comment API calls for issue #${issue.number ?? "unknown"}. Preview:\n${buildCommentBody(report)}`,
+    );
+  } else if (inputs.comment) {
     if (!inputs.githubToken && !deps?.octokit) {
       actualCore.setFailed("GitHub token is required to create or update issue comments.");
       return undefined;
     }
 
     const actualOctokit = deps?.octokit ?? github.getOctokit(inputs.githubToken);
-    const { owner, repo } = actualContext.repo;
+    let owner: string;
+    let repo: string;
+    try {
+      ({ owner, repo } = actualContext.repo);
+    } catch (error) {
+      actualCore.setFailed(
+        `Repository context missing (GITHUB_REPOSITORY): ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return undefined;
+    }
     const issueNumber = issue.number;
     if (!issueNumber) {
       actualCore.setFailed("Issue number missing from context payload.");
@@ -135,31 +186,38 @@ export async function runIssueMode(
     }
 
     const commentBody = buildCommentBody(report);
-    const existingCommentId = await findExistingComment(
-      actualOctokit,
-      owner,
-      repo,
-      issueNumber,
-    );
-
-    if (existingCommentId !== undefined) {
-      await actualOctokit.rest.issues.updateComment({
+    try {
+      const existingCommentId = await findExistingComment(
+        actualOctokit,
         owner,
         repo,
-        comment_id: existingCommentId,
-        body: commentBody,
-      });
-      actualCore.info(
-        `Updated existing comment ${existingCommentId} on issue #${issueNumber}`,
+        issueNumber,
       );
-    } else {
-      await actualOctokit.rest.issues.createComment({
-        owner,
-        repo,
-        issue_number: issueNumber,
-        body: commentBody,
-      });
-      actualCore.info(`Created new comment on issue #${issueNumber}`);
+
+      if (existingCommentId !== undefined) {
+        await actualOctokit.rest.issues.updateComment({
+          owner,
+          repo,
+          comment_id: existingCommentId,
+          body: commentBody,
+        });
+        actualCore.info(
+          `Updated existing comment ${existingCommentId} on issue #${issueNumber}`,
+        );
+      } else {
+        await actualOctokit.rest.issues.createComment({
+          owner,
+          repo,
+          issue_number: issueNumber,
+          body: commentBody,
+        });
+        actualCore.info(`Created new comment on issue #${issueNumber}`);
+      }
+    } catch (error) {
+      actualCore.setFailed(
+        formatGitHubApiError(error, `commenting on issue #${issueNumber}`),
+      );
+      return undefined;
     }
   }
 
