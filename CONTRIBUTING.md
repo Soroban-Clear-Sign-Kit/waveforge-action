@@ -43,3 +43,7 @@ Contributors must uphold the following core Action rules from `AGENTS.md`:
 - **Least privilege**: Strictly document and adhere to the exact GitHub permissions each action mode requires.
 - **Single issue comment**: Keep exactly one comment per issue, identified by the hidden marker `<!-- waveforge -->`.
 - **dist/ matches source**: `dist/` must always match `src/`. Rebuild with `pnpm build` and commit `dist/` alongside any changes to `src/`.
+
+## 8. Releasing to GitHub Marketplace
+
+Before publishing a release to the GitHub Marketplace, complete every item in the [GitHub Marketplace Listing Readiness Checklist](docs/MARKETPLACE-CHECKLIST.md).

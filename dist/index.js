@@ -87521,6 +87521,8 @@ function readInputs() {
     const comment = getInput("comment") ? getBooleanInput("comment") : true;
     const dryRun = getInput("dry-run") ? getBooleanInput("dry-run") : false;
     const failOnLowScore = getInput("fail-on-low-score") ? getBooleanInput("fail-on-low-score") : false;
+    const failOnWarn = getInput("fail-on-warn") ? getBooleanInput("fail-on-warn") : false;
+    const labelBelowScore = getInput("label-below-score").trim();
     const rpcUrl = getInput("rpc-url") || void 0;
     if (rpcUrl) {
       let parsedUrl;
@@ -87556,6 +87558,8 @@ function readInputs() {
       comment,
       dryRun,
       failOnLowScore,
+      failOnWarn,
+      labelBelowScore,
       githubToken
     };
   } catch (error2) {
@@ -90084,6 +90088,38 @@ ${buildCommentBody(report)}`
         });
         actualCore.info(`Created new comment on issue #${issueNumber}`);
       }
+      if (inputs.labelBelowScore) {
+        if (report.score < inputs.minScore) {
+          if (actualOctokit.rest.issues.addLabels) {
+            await actualOctokit.rest.issues.addLabels({
+              owner,
+              repo,
+              issue_number: issueNumber,
+              labels: [inputs.labelBelowScore]
+            });
+            actualCore.info(
+              `Applied label "${inputs.labelBelowScore}" to issue #${issueNumber} (score ${report.score} < ${inputs.minScore})`
+            );
+          }
+        } else if (actualOctokit.rest.issues.removeLabel) {
+          try {
+            await actualOctokit.rest.issues.removeLabel({
+              owner,
+              repo,
+              issue_number: issueNumber,
+              name: inputs.labelBelowScore
+            });
+            actualCore.info(
+              `Removed label "${inputs.labelBelowScore}" from issue #${issueNumber} (score ${report.score} >= ${inputs.minScore})`
+            );
+          } catch (labelErr) {
+            const labelStatus = typeof labelErr === "object" && labelErr !== null && "status" in labelErr ? labelErr.status : void 0;
+            if (labelStatus !== 404) {
+              throw labelErr;
+            }
+          }
+        }
+      }
     } catch (error2) {
       actualCore.setFailed(
         formatGitHubApiError(error2, `commenting on issue #${issueNumber}`)
@@ -90141,8 +90177,7 @@ async function runPullRequestMode(inputs, deps) {
     return void 0;
   }
   const linkedNumbers = extractLinkedIssueNumbers(pr.body ?? "");
-  const linkedIssueNumber = linkedNumbers[0];
-  if (linkedIssueNumber === void 0) {
+  if (linkedNumbers.length === 0) {
     actualCore.warning(
       `Pull request #${pr.number} does not contain a closing issue reference (e.g., "Closes #123"). Skipping linked-issue lint.`
     );
@@ -90165,41 +90200,56 @@ async function runPullRequestMode(inputs, deps) {
     return void 0;
   }
   const actualOctokit = deps?.octokit ?? getOctokit(inputs.githubToken);
-  let linkedIssue;
-  try {
-    const response = await actualOctokit.rest.issues.get({
-      owner,
-      repo,
-      issue_number: linkedIssueNumber
+  const reports = [];
+  for (const linkedIssueNumber of linkedNumbers) {
+    let linkedIssue;
+    try {
+      const response = await actualOctokit.rest.issues.get({
+        owner,
+        repo,
+        issue_number: linkedIssueNumber
+      });
+      linkedIssue = response.data;
+    } catch (error2) {
+      actualCore.setFailed(formatPrGitHubError(error2, linkedIssueNumber));
+      return void 0;
+    }
+    const report = await runIssueLint(linkedIssue.body ?? "", {
+      title: linkedIssue.title
     });
-    linkedIssue = response.data;
-  } catch (error2) {
-    actualCore.setFailed(formatPrGitHubError(error2, linkedIssueNumber));
-    return void 0;
+    reports.push({ issueNumber: linkedIssueNumber, report });
   }
-  const report = await runIssueLint(linkedIssue.body ?? "", {
-    title: linkedIssue.title
-  });
-  const markdown = formatMarkdown(report);
+  const combinedMarkdown = reports.map(({ report }) => formatMarkdown(report)).join("\n\n---\n\n");
   if (inputs.dryRun) {
     actualCore.info(
-      `[dry-run] Linked issue #${linkedIssueNumber} lint report:
-${markdown}`
+      `[dry-run] Linked issue lint report (${linkedNumbers.map((n) => `#${n}`).join(", ")}):
+${combinedMarkdown}`
     );
   }
-  await actualCore.summary.addRaw(markdown, true).write();
-  actualCore.setOutput("score", String(report.score));
+  await actualCore.summary.addRaw(combinedMarkdown, true).write();
+  const minScore = Math.min(...reports.map(({ report }) => report.score));
+  const complexities = reports.map(({ report }) => report.meta?.suggestedComplexity).filter((c) => Boolean(c));
+  const firstEntry = reports[0];
+  actualCore.setOutput("score", String(minScore));
   actualCore.setOutput(
     "suggested-complexity",
-    report.meta?.suggestedComplexity ?? ""
+    reports.length === 1 ? firstEntry?.report.meta?.suggestedComplexity ?? "" : complexities.join(", ")
   );
-  actualCore.setOutput("report-json", formatJson(report));
-  if (inputs.failOnLowScore && report.score < inputs.minScore) {
+  actualCore.setOutput(
+    "report-json",
+    reports.length === 1 && firstEntry ? formatJson(firstEntry.report) : JSON.stringify(
+      reports.map(({ report }) => report),
+      null,
+      2
+    )
+  );
+  if (inputs.failOnLowScore && minScore < inputs.minScore) {
+    const failing = reports.filter(({ report }) => report.score < inputs.minScore).map(({ issueNumber, report }) => `#${issueNumber} (${report.score})`).join(", ");
     actualCore.setFailed(
-      `Linked issue #${linkedIssueNumber} readiness score ${report.score} is below the minimum threshold ${inputs.minScore}.`
+      reports.length === 1 && firstEntry ? `Linked issue #${firstEntry.issueNumber} readiness score ${firstEntry.report.score} is below the minimum threshold ${inputs.minScore}.` : `Linked issues below minimum threshold ${inputs.minScore}: ${failing}.`
     );
   }
-  return report;
+  return firstEntry?.report;
 }
 
 // src/repo-mode.ts
@@ -90388,8 +90438,13 @@ async function runRepoMode(inputs, deps) {
   actualCore.setOutput("score", String(report.score));
   actualCore.setOutput("report-json", formatJson(report));
   const hasFail = report.results.some((r) => r.status === "fail");
+  const hasWarn = report.results.some((r) => r.status === "warn");
   if (hasFail) {
     actualCore.setFailed("One or more repository checks failed.");
+  } else if (inputs.failOnWarn && hasWarn) {
+    actualCore.setFailed(
+      "One or more repository checks returned a warning (fail-on-warn enabled)."
+    );
   } else if (inputs.failOnLowScore && report.score < inputs.minScore) {
     actualCore.setFailed(
       `Repository readiness score ${report.score} is below the minimum threshold ${inputs.minScore}.`

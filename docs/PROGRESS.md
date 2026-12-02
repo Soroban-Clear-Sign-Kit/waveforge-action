@@ -119,3 +119,18 @@
   - `.\node_modules\.bin\vitest.cmd run`: 7 test files passed, 81 passed, 1 skipped (opt-in live Testnet) (success)
   - `WAVEFORGE_LIVE_TESTNET=1 .\node_modules\.bin\vitest.cmd run src/repo-mode.test.ts`: 14/14 passed including live Stellar Testnet `R7` + `R8` on-chain RPC check (1436ms) (success)
 - **Open issues**: None (commits, release tags `v0.2.0`/`v1`, and GitHub issue triage awaiting user approval per `AGENTS.md` rule 9).
+
+## 2026-12-02 · v0.3.0 Feature Completion (#2, #3, #5, #10, #11, #12)
+- **What was built**:
+  - Multi-issue linting in `pull_request` mode (`src/pr-mode.ts`, #10): fetches and lints all unique closing issue references (`Closes #N`, `Fixes #N`, `Resolves #N`), combines Markdown reports in `GITHUB_STEP_SUMMARY`, and enforces thresholds against the lowest linked-issue score.
+  - Scheduled weekly live Stellar Testnet verification workflow (`.github/workflows/testnet-e2e.yml`, #11) with least-privilege `contents: read` permissions and YAML validation tests in `src/action.test.ts`.
+  - Optional strict `fail-on-warn` input (`action.yml`, `src/inputs.ts`, `src/repo-mode.ts`, #12) and `label-below-score` automatic triage labeling (`action.yml`, `src/inputs.ts`, `src/issue-mode.ts`, #5) with 404-safe label removal.
+  - Rendered SVG previews (`docs/assets/issue-comment.svg`, `docs/assets/job-summary.svg`) embedded in `README.md` with existence verification tests (#3).
+  - GitHub Marketplace listing readiness checklist (`docs/MARKETPLACE-CHECKLIST.md`) linked from `CONTRIBUTING.md`, plus `action.yml` branding assertions in `src/action.test.ts` (#2).
+  - Updated `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md` (`0.3.0`), and `package.json` (`0.3.0`); rebuilt `dist/index.js`.
+- **Commands run with results**:
+  - `.\node_modules\.bin\tsup.cmd`: rebuilt `dist/index.js` (3.18 MB) (success)
+  - `.\node_modules\.bin\eslint.cmd .`: 0 errors (success)
+  - `.\node_modules\.bin\tsc.cmd --noEmit`: 0 errors (success)
+  - `.\node_modules\.bin\vitest.cmd run`: 7 test files passed, 87 passed, 1 skipped (opt-in live Testnet) (success)
+- **Open issues**: None (awaiting user "Commit and push" confirmation per `AGENTS.md` rule 9).

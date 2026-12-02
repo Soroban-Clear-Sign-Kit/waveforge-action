@@ -89,6 +89,8 @@ jobs:
 | `comment` | Whether to create or update diagnostic comment on the issue | `false` | `"true"` |
 | `dry-run` | Preview comments and summaries without creating or updating GitHub comments | `false` | `"false"` |
 | `fail-on-low-score` | Fail the workflow step if score is below `min-score` | `false` | `"false"` |
+| `fail-on-warn` | Fail the workflow step if any repository check returns a warning | `false` | `"false"` |
+| `label-below-score` | Optional issue label to apply when score is below `min-score` and remove when score meets `min-score` | `false` | `""` |
 | `github-token` | GitHub token for GitHub API interactions | `false` | `"${{ github.token }}"` |
 
 ---
@@ -111,7 +113,7 @@ WaveForge Action follows the principle of least privilege:
 | :--- | :--- | :--- |
 | `issue` | `issues: write` | Reads the issue payload and creates or updates a single sticky comment (`<!-- waveforge -->`) on the issue. Closed issues and `Bot`-authored issues are automatically skipped. |
 | `repo` | `contents: read` | Allows `actions/checkout@v4` to check out repository files for inspection and writes the job summary. |
-| `pull_request` | `issues: read` | Extracts the first closing issue reference (`Closes #N`, `Fixes #N`, `Resolves #N`) from the PR body, fetches the linked issue, and writes the lint report to the job summary. |
+| `pull_request` | `issues: read` | Extracts all unique closing issue references (`Closes #N`, `Fixes #N`, `Resolves #N`) from the PR body, fetches and lints each linked issue, and writes the combined report to the job summary. |
 
 ---
 
@@ -174,13 +176,14 @@ flowchart LR
 - **Fork pull requests and `GITHUB_TOKEN`**: On `pull_request` events from forks, GitHub provides a read-only `GITHUB_TOKEN`. `repo` mode (`contents: read`) and `pull_request` mode (`issues: read`) work on fork PRs; `issue` mode requires `issues: write` and should only trigger on `issues` events.
 - **Read-only on-chain verification**: `R8` only performs read-only Soroban RPC `getLedgerEntries` lookups to confirm documented contract IDs exist and are not archived. It does not simulate transactions or audit contract security.
 - **Heuristic readiness checks**: Passing WaveForge checks improves repository and issue quality, but does not guarantee acceptance or funding in the Stellar Wave program.
-- **Single linked issue per PR**: `pull_request` mode lints the first closing issue reference (`Closes #N`, `Fixes #N`, `Resolves #N`) found in the pull request description.
 
 ---
 
 ## Example Comment and Job Summary
 
 ### Issue Comment (`mode: issue`)
+
+![Rendered WaveForge sticky GitHub issue comment](docs/assets/issue-comment.svg)
 
 When an issue is opened or edited, `waveforge-action` maintains **one** comment per issue identified by the hidden `<!-- waveforge -->` marker:
 
@@ -204,6 +207,8 @@ When an issue is opened or edited, `waveforge-action` maintains **one** comment 
 ```
 
 ### Job Summary (`mode: repo`)
+
+![Rendered WaveForge GitHub Actions repository job summary](docs/assets/job-summary.svg)
 
 When running repository checks, `waveforge-action` writes the Markdown report directly to `GITHUB_STEP_SUMMARY`:
 
@@ -232,7 +237,7 @@ Pin workflows to either the major version tag `@v1` or a full semantic version t
   ```
 - **Exact release tag**:
   ```yaml
-  uses: Soroban-Clear-Sign-Kit/waveforge-action@v0.2.0
+  uses: Soroban-Clear-Sign-Kit/waveforge-action@v0.3.0
   ```
 
 ---

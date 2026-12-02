@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="310" viewBox="0 0 840 310" role="img" aria-label="Rendered WaveForge GitHub Actions repository job summary">
+  <rect width="840" height="310" rx="10" fill="#0d1117"/>
+  <rect x="16" y="16" width="808" height="278" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1.2"/>
+  <rect x="16" y="16" width="808" height="42" rx="8" fill="#1f242c"/>
+  <text x="34" y="42" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">GitHub Actions Job Summary — WaveForge Repository Report</text>
+
+  <text x="34" y="84" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="13">Target:</text>
+  <text x="86" y="84" fill="#79c0ff" font-family="Consolas, monospace" font-size="12">examples/fixtures/soroban-repo</text>
+  <text x="34" y="106" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="13">Score:</text>
+  <rect x="84" y="92" width="54" height="20" rx="10" fill="#238636"/>
+  <text x="111" y="106" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700">100%</text>
+  <text x="152" y="106" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="13">Network:</text>
+  <rect x="214" y="92" width="108" height="20" rx="10" fill="#1f6feb"/>
+  <text x="268" y="106" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">Stellar Testnet</text>
+
+  <rect x="34" y="126" width="772" height="28" fill="#21262d" stroke="#30363d"/>
+  <text x="48" y="144" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">Status</text>
+  <text x="112" y="144" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">ID</text>
+  <text x="158" y="144" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">Title</text>
+  <text x="368" y="144" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">Message</text>
+
+  <rect x="34" y="154" width="772" height="28" fill="#161b22" stroke="#30363d"/>
+  <text x="48" y="172" fill="#3fb950" font-family="Consolas, monospace" font-size="12" font-weight="700">PASS</text>
+  <text x="112" y="172" fill="#e6edf3" font-family="Consolas, monospace" font-size="12">R1-R6</text>
+  <text x="158" y="172" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12">Governance, Docs &amp; CI</text>
+  <text x="368" y="172" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="12">License, README, CONTRIBUTING, SECURITY, templates, CI OK.</text>
+
+  <rect x="34" y="182" width="772" height="28" fill="#161b22" stroke="#30363d"/>
+  <text x="48" y="200" fill="#3fb950" font-family="Consolas, monospace" font-size="12" font-weight="700">PASS</text>
+  <text x="112" y="200" fill="#e6edf3" font-family="Consolas, monospace" font-size="12">R7</text>
+  <text x="158" y="200" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12">Soroban Contracts and CI</text>
+  <text x="368" y="200" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="12">escrow-fixture verified with cargo test, clippy, contract build.</text>
+
+  <rect x="34" y="210" width="772" height="28" fill="#161b22" stroke="#30363d"/>
+  <text x="48" y="228" fill="#3fb950" font-family="Consolas, monospace" font-size="12" font-weight="700">PASS</text>
+  <text x="112" y="228" fill="#e6edf3" font-family="Consolas, monospace" font-size="12">R8</text>
+  <text x="158" y="228" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12">On-Chain Contract Verification</text>
+  <text x="368" y="228" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="12">CDLZFC3S...CYSC verified live on Stellar Testnet RPC.</text>
+
+  <rect x="34" y="238" width="772" height="28" fill="#161b22" stroke="#30363d"/>
+  <text x="48" y="256" fill="#3fb950" font-family="Consolas, monospace" font-size="12" font-weight="700">PASS</text>
+  <text x="112" y="256" fill="#e6edf3" font-family="Consolas, monospace" font-size="12">R9-R10</text>
+  <text x="158" y="256" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12">Wasm Target &amp; Secret Safety</text>
+  <text x="368" y="256" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="12">No deprecated wasm32-unknown-unknown or leaked secrets.</text>
+
+  <text x="34" y="284" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="11">Written to GITHUB_STEP_SUMMARY with file:line annotations on warnings/failures</text>
+</svg>

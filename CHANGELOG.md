@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.0] - 2026-12-02
+
+### Added
+- Multi-issue linting in `pull_request` mode (`src/pr-mode.ts`): fetches and lints every unique closing issue reference (`Closes #N`, `Fixes #N`, `Resolves #N`), writes the combined report to `GITHUB_STEP_SUMMARY`, and enforces thresholds against the lowest linked-issue score (#10).
+- Scheduled weekly live Stellar Testnet verification workflow (`.github/workflows/testnet-e2e.yml`) running `WAVEFORGE_LIVE_TESTNET=1 pnpm test` and the Soroban fixture against `https://soroban-testnet.stellar.org` (#11).
+- `fail-on-warn` boolean input (`action.yml`, `src/inputs.ts`, `src/repo-mode.ts`) for strict repository readiness enforcement (#12).
+- `label-below-score` string input (`action.yml`, `src/inputs.ts`, `src/issue-mode.ts`) to automatically apply a triage label when an issue scores below `min-score` and remove it once the score improves (#5).
+- Rendered SVG previews of the sticky issue comment (`docs/assets/issue-comment.svg`) and repository job summary (`docs/assets/job-summary.svg`) embedded in `README.md` (#3).
+- GitHub Marketplace listing readiness checklist (`docs/MARKETPLACE-CHECKLIST.md`) linked from `CONTRIBUTING.md`, with automated branding and README asset checks in `src/action.test.ts` (#2).
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

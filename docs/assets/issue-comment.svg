@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="310" viewBox="0 0 840 310" role="img" aria-label="Rendered WaveForge sticky GitHub issue comment">
+  <rect width="840" height="310" rx="10" fill="#0d1117"/>
+  <rect x="16" y="16" width="808" height="278" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1.2"/>
+  <rect x="16" y="16" width="808" height="42" rx="8" fill="#1f242c"/>
+  <circle cx="40" cy="37" r="11" fill="#238636"/>
+  <text x="40" y="41" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">WF</text>
+  <text x="60" y="41" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="600">github-actions</text>
+  <rect x="155" y="27" width="32" height="18" rx="9" fill="#30363d"/>
+  <text x="171" y="40" text-anchor="middle" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="10">bot</text>
+  <text x="198" y="41" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="12">commented (sticky marker: &lt;!-- waveforge --&gt;)</text>
+
+  <text x="34" y="84" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">WaveForge Issue Report</text>
+  <line x1="34" y1="94" x2="806" y2="94" stroke="#30363d" stroke-width="1"/>
+
+  <text x="34" y="116" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="13">Target:</text>
+  <text x="86" y="116" fill="#79c0ff" font-family="Consolas, monospace" font-size="12">Add multi-signer threshold verification to escrow contract</text>
+  <text x="34" y="138" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="13">Score:</text>
+  <rect x="84" y="124" width="54" height="20" rx="10" fill="#238636"/>
+  <text x="111" y="138" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700">100%</text>
+  <text x="152" y="138" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="13">Suggested Complexity:</text>
+  <rect x="292" y="124" width="48" height="20" rx="10" fill="#1f6feb"/>
+  <text x="316" y="138" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">High</text>
+
+  <rect x="34" y="156" width="772" height="28" fill="#21262d" stroke="#30363d"/>
+  <text x="48" y="174" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">Status</text>
+  <text x="112" y="174" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">ID</text>
+  <text x="158" y="174" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">Title</text>
+  <text x="358" y="174" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">Message</text>
+
+  <rect x="34" y="184" width="772" height="28" fill="#161b22" stroke="#30363d"/>
+  <text x="48" y="202" fill="#3fb950" font-family="Consolas, monospace" font-size="12" font-weight="700">PASS</text>
+  <text x="112" y="202" fill="#e6edf3" font-family="Consolas, monospace" font-size="12">I1-I7</text>
+  <text x="158" y="202" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12">Issue Structure &amp; Scope</text>
+  <text x="358" y="202" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="12">All standard issue checks passed.</text>
+
+  <rect x="34" y="212" width="772" height="28" fill="#161b22" stroke="#30363d"/>
+  <text x="48" y="230" fill="#3fb950" font-family="Consolas, monospace" font-size="12" font-weight="700">PASS</text>
+  <text x="112" y="230" fill="#e6edf3" font-family="Consolas, monospace" font-size="12">S1-S3</text>
+  <text x="158" y="230" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12">Soroban Auth, Tests &amp; Wasm</text>
+  <text x="358" y="230" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="12">require_auth, cargo test, and stellar contract build specified.</text>
+
+  <rect x="34" y="240" width="772" height="28" fill="#161b22" stroke="#30363d"/>
+  <text x="48" y="258" fill="#8b949e" font-family="Consolas, monospace" font-size="12" font-weight="700">SKIP</text>
+  <text x="112" y="258" fill="#e6edf3" font-family="Consolas, monospace" font-size="12">F1</text>
+  <text x="158" y="258" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="12">UI Visual Verification</text>
+  <text x="358" y="258" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="12">Not a UI/frontend issue (excluded from score).</text>
+
+  <text x="34" y="284" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-style="italic">Evaluated by WaveForge (waveforge-stellar v0.1.0)</text>
+</svg>
