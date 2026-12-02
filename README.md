@@ -91,6 +91,7 @@ jobs:
 | `fail-on-low-score` | Fail the workflow step if score is below `min-score` | `false` | `"false"` |
 | `fail-on-warn` | Fail the workflow step if any repository check returns a warning | `false` | `"false"` |
 | `label-below-score` | Optional issue label to apply when score is below `min-score` and remove when score meets `min-score` | `false` | `""` |
+| `sarif-file` | Optional file path to write a SARIF 2.1.0 report in repo mode for GitHub Code Scanning | `false` | `""` |
 | `github-token` | GitHub token for GitHub API interactions | `false` | `"${{ github.token }}"` |
 
 ---
@@ -245,3 +246,16 @@ Pin workflows to either the major version tag `@v1` or a full semantic version t
 ## License
 
 Apache-2.0 — see [LICENSE](LICENSE).
+
+### Uploading SARIF to GitHub Code Scanning
+
+```yaml
+- uses: Soroban-Clear-Sign-Kit/waveforge-action@v0
+  with:
+    mode: repo
+    sarif-file: waveforge.sarif
+- if: always()
+  uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: waveforge.sarif
+```

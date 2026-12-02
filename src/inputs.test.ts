@@ -31,6 +31,7 @@ describe("readInputs", () => {
       failOnLowScore: false,
       failOnWarn: false,
       labelBelowScore: "",
+      sarifFile: "",
       githubToken: "",
     });
     expect(core.setFailed).not.toHaveBeenCalled();
@@ -239,6 +240,7 @@ describe("readInputs", () => {
       failOnLowScore: true,
       failOnWarn: false,
       labelBelowScore: "",
+      sarifFile: "",
       githubToken: "",
     });
     expect(core.setFailed).not.toHaveBeenCalled();
@@ -292,3 +294,5 @@ describe("readInputs", () => {
     }
   });
 });
+
+it("trims sarif-file", () => { vi.mocked(core.getInput).mockImplementation(n => n === "sarif-file" ? " out.sarif " : ""); expect(readInputs()?.sarifFile).toBe("out.sarif"); });

@@ -92,6 +92,7 @@ describe("runIssueMode", () => {
       failOnLowScore: false,
       failOnWarn: false,
       labelBelowScore: "",
+      sarifFile: "",
       githubToken: "ghp_ultra_secret_test_token_9999",
     };
   });

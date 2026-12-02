@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import * as core from "@actions/core";
 import {
   formatJson,
@@ -10,6 +10,7 @@ import {
   type Report,
 } from "waveforge-stellar";
 import type { ActionInputs } from "./inputs.js";
+import { formatSarif } from "./sarif.js";
 
 export type RpcClientLike = NonNullable<RepoOptions["rpc"]>;
 type LedgerEntriesResponse = Awaited<ReturnType<RpcClientLike["getLedgerEntries"]>>;
@@ -277,6 +278,12 @@ export async function runRepoMode(
     }
   }
 
+  if (inputs.sarifFile) {
+    const p = resolve(deps?.workspaceRoot ?? process.cwd(), inputs.sarifFile);
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, formatSarif(report), "utf8");
+    actualCore.info(`Wrote SARIF report to ${p}`);
+  }
   // Set outputs
   actualCore.setOutput("score", String(report.score));
   actualCore.setOutput("report-json", formatJson(report));
