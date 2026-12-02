@@ -35,6 +35,14 @@ inputs:
     description: "Fail the workflow step if score is below min-score"
     required: false
     default: "false"
+  fail-on-warn:
+    description: "Fail the workflow step if any repository check returns a warning"
+    required: false
+    default: "false"
+  label-below-score:
+    description: "Optional issue label to apply when score is below min-score and remove when score meets min-score"
+    required: false
+    default: ""
   github-token:
     description: "GitHub token for GitHub API interactions"
     required: false

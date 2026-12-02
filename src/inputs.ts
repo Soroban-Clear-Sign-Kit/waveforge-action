@@ -12,6 +12,8 @@ export interface ActionInputs {
   comment: boolean;
   dryRun: boolean;
   failOnLowScore: boolean;
+  failOnWarn: boolean;
+  labelBelowScore: string;
   githubToken: string;
 }
 
@@ -54,6 +56,10 @@ export function readInputs(): ActionInputs | null {
     const failOnLowScore = core.getInput("fail-on-low-score")
       ? core.getBooleanInput("fail-on-low-score")
       : false;
+    const failOnWarn = core.getInput("fail-on-warn")
+      ? core.getBooleanInput("fail-on-warn")
+      : false;
+    const labelBelowScore = core.getInput("label-below-score").trim();
 
     const rpcUrl = core.getInput("rpc-url") || undefined;
     if (rpcUrl) {
@@ -92,6 +98,8 @@ export function readInputs(): ActionInputs | null {
       comment,
       dryRun,
       failOnLowScore,
+      failOnWarn,
+      labelBelowScore,
       githubToken,
     };
   } catch (error) {

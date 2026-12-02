@@ -19,6 +19,8 @@ describe("runIssueMode", () => {
         listComments: ReturnType<typeof vi.fn>;
         createComment: ReturnType<typeof vi.fn>;
         updateComment: ReturnType<typeof vi.fn>;
+        addLabels: ReturnType<typeof vi.fn>;
+        removeLabel: ReturnType<typeof vi.fn>;
       };
     };
   };
@@ -42,6 +44,8 @@ describe("runIssueMode", () => {
           listComments: vi.fn().mockResolvedValue({ data: [] }),
           createComment: vi.fn().mockResolvedValue({ data: { id: 101 } }),
           updateComment: vi.fn().mockResolvedValue({ data: { id: 101 } }),
+          addLabels: vi.fn().mockResolvedValue({ data: [] }),
+          removeLabel: vi.fn().mockResolvedValue({ data: [] }),
         },
       },
     };
@@ -86,6 +90,8 @@ describe("runIssueMode", () => {
       comment: true,
       dryRun: false,
       failOnLowScore: false,
+      failOnWarn: false,
+      labelBelowScore: "",
       githubToken: "ghp_ultra_secret_test_token_9999",
     };
   });
@@ -326,5 +332,39 @@ describe("runIssueMode", () => {
     expect(mockCore.setFailed).toHaveBeenCalledWith(
       expect.stringContaining("permissions: issues: write"),
     );
+  });
+
+  it("applies label-below-score when score < min-score and removes it when score >= min-score (ignoring 404)", async () => {
+    defaultInputs.labelBelowScore = "needs-detail";
+    defaultInputs.minScore = 95;
+    if (mockDeps.context.payload.issue) {
+      mockDeps.context.payload.issue.body = "too short";
+    }
+
+    await runIssueMode(defaultInputs, mockDeps);
+
+    expect(mockOctokit.rest.issues.addLabels).toHaveBeenCalledWith({
+      owner: "test-owner",
+      repo: "test-repo",
+      issue_number: 42,
+      labels: ["needs-detail"],
+    });
+    expect(mockOctokit.rest.issues.removeLabel).not.toHaveBeenCalled();
+
+    // Now score meets min-score and removeLabel returns 404 (not present) -> ignored cleanly
+    mockOctokit.rest.issues.addLabels.mockClear();
+    defaultInputs.minScore = 0;
+    const err404 = Object.assign(new Error("Label does not exist"), { status: 404 });
+    mockOctokit.rest.issues.removeLabel.mockRejectedValueOnce(err404);
+
+    await runIssueMode(defaultInputs, mockDeps);
+
+    expect(mockOctokit.rest.issues.removeLabel).toHaveBeenCalledWith({
+      owner: "test-owner",
+      repo: "test-repo",
+      issue_number: 42,
+      name: "needs-detail",
+    });
+    expect(mockCore.setFailed).not.toHaveBeenCalled();
   });
 });

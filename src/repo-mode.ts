@@ -283,8 +283,13 @@ export async function runRepoMode(
 
   // Failure rules
   const hasFail = report.results.some((r) => r.status === "fail");
+  const hasWarn = report.results.some((r) => r.status === "warn");
   if (hasFail) {
     actualCore.setFailed("One or more repository checks failed.");
+  } else if (inputs.failOnWarn && hasWarn) {
+    actualCore.setFailed(
+      "One or more repository checks returned a warning (fail-on-warn enabled).",
+    );
   } else if (inputs.failOnLowScore && report.score < inputs.minScore) {
     actualCore.setFailed(
       `Repository readiness score ${report.score} is below the minimum threshold ${inputs.minScore}.`,

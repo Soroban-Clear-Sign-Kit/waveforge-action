@@ -97,6 +97,8 @@ describe("runRepoMode", () => {
       comment: true,
       dryRun: false,
       failOnLowScore: false,
+      failOnWarn: false,
+      labelBelowScore: "",
       githubToken: "ghp_dummy_token",
     };
   });
@@ -268,6 +270,15 @@ describe("runRepoMode", () => {
     await runRepoMode(defaultInputs, deps);
     expect(mockCore.setFailed).toHaveBeenCalledWith(
       expect.stringContaining("Repository readiness score 50 is below the minimum threshold 70"),
+    );
+
+    // 3. failOnWarn: true fails on warnings even when failOnLowScore is false
+    mockCore.setFailed.mockClear();
+    defaultInputs.failOnLowScore = false;
+    defaultInputs.failOnWarn = true;
+    await runRepoMode(defaultInputs, deps);
+    expect(mockCore.setFailed).toHaveBeenCalledWith(
+      expect.stringContaining("fail-on-warn enabled"),
     );
   });
 

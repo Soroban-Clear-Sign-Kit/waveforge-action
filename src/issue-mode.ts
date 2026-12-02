@@ -41,6 +41,18 @@ export interface OctokitLike {
         comment_id: number;
         body: string;
       }) => Promise<unknown>;
+      addLabels?: (params: {
+        owner: string;
+        repo: string;
+        issue_number: number;
+        labels: string[];
+      }) => Promise<unknown>;
+      removeLabel?: (params: {
+        owner: string;
+        repo: string;
+        issue_number: number;
+        name: string;
+      }) => Promise<unknown>;
     };
   };
 }
@@ -212,6 +224,42 @@ export async function runIssueMode(
           body: commentBody,
         });
         actualCore.info(`Created new comment on issue #${issueNumber}`);
+      }
+
+      if (inputs.labelBelowScore) {
+        if (report.score < inputs.minScore) {
+          if (actualOctokit.rest.issues.addLabels) {
+            await actualOctokit.rest.issues.addLabels({
+              owner,
+              repo,
+              issue_number: issueNumber,
+              labels: [inputs.labelBelowScore],
+            });
+            actualCore.info(
+              `Applied label "${inputs.labelBelowScore}" to issue #${issueNumber} (score ${report.score} < ${inputs.minScore})`,
+            );
+          }
+        } else if (actualOctokit.rest.issues.removeLabel) {
+          try {
+            await actualOctokit.rest.issues.removeLabel({
+              owner,
+              repo,
+              issue_number: issueNumber,
+              name: inputs.labelBelowScore,
+            });
+            actualCore.info(
+              `Removed label "${inputs.labelBelowScore}" from issue #${issueNumber} (score ${report.score} >= ${inputs.minScore})`,
+            );
+          } catch (labelErr) {
+            const labelStatus =
+              typeof labelErr === "object" && labelErr !== null && "status" in labelErr
+                ? (labelErr as { status?: unknown }).status
+                : undefined;
+            if (labelStatus !== 404) {
+              throw labelErr;
+            }
+          }
+        }
       }
     } catch (error) {
       actualCore.setFailed(

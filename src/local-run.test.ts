@@ -53,6 +53,8 @@ describe("examples/events/issue-opened.json", () => {
         comment: false,
         dryRun: false,
         failOnLowScore: true,
+        failOnWarn: false,
+        labelBelowScore: "",
         githubToken: "",
       },
       {

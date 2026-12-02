@@ -124,6 +124,8 @@ describe("runPullRequestMode", () => {
       comment: true,
       dryRun: false,
       failOnLowScore: false,
+      failOnWarn: false,
+      labelBelowScore: "",
       githubToken: "ghp_test_token",
     };
     mockDeps = {
@@ -213,6 +215,52 @@ describe("runPullRequestMode", () => {
 
     expect(mockCore.setFailed).toHaveBeenCalledWith(
       expect.stringContaining("Linked issue #42 readiness score"),
+    );
+  });
+
+  it("lints all unique linked closing issues and enforces threshold against the lowest score", async () => {
+    if (mockDeps.context?.payload.pull_request) {
+      mockDeps.context.payload.pull_request.body = "Closes #42 and Fixes #43";
+    }
+    mockOctokit.rest.issues.get
+      .mockResolvedValueOnce({
+        data: {
+          number: 42,
+          title: "Complete Soroban issue",
+          body: [
+            "## Description",
+            "Implement multi-signer verification for Soroban escrow contract.",
+            "## Requirements",
+            "- Check threshold weights",
+            "## Done when",
+            "- [ ] Implemented in contracts/escrow/src/lib.rs with require_auth",
+            "- [ ] Unit tests pass under cargo test and stellar contract build",
+            "## Files to touch",
+            "- contracts/escrow/src/lib.rs",
+            "## Suggested execution",
+            "1. Add signer storage and auth checks",
+            "Complexity: High",
+          ].join("\n"),
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          number: 43,
+          title: "Sparse issue",
+          body: "minimal",
+        },
+      });
+
+    defaultInputs.failOnLowScore = true;
+    defaultInputs.minScore = 80;
+
+    await runPullRequestMode(defaultInputs, mockDeps);
+
+    expect(mockOctokit.rest.issues.get).toHaveBeenCalledTimes(2);
+    expect(summaryContent).toContain("Complete Soroban issue");
+    expect(summaryContent).toContain("Sparse issue");
+    expect(mockCore.setFailed).toHaveBeenCalledWith(
+      expect.stringContaining("#43"),
     );
   });
 });

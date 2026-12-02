@@ -97,8 +97,7 @@ export async function runPullRequestMode(
   }
 
   const linkedNumbers = extractLinkedIssueNumbers(pr.body ?? "");
-  const linkedIssueNumber = linkedNumbers[0];
-  if (linkedIssueNumber === undefined) {
+  if (linkedNumbers.length === 0) {
     actualCore.warning(
       `Pull request #${pr.number} does not contain a closing issue reference (e.g., "Closes #123"). Skipping linked-issue lint.`,
     );
@@ -124,43 +123,74 @@ export async function runPullRequestMode(
   }
 
   const actualOctokit = deps?.octokit ?? github.getOctokit(inputs.githubToken);
-  let linkedIssue: { number: number; title: string; body?: string | null };
-  try {
-    const response = await actualOctokit.rest.issues.get({
-      owner,
-      repo,
-      issue_number: linkedIssueNumber,
+  const reports: Array<{ issueNumber: number; report: Report }> = [];
+
+  for (const linkedIssueNumber of linkedNumbers) {
+    let linkedIssue: { number: number; title: string; body?: string | null };
+    try {
+      const response = await actualOctokit.rest.issues.get({
+        owner,
+        repo,
+        issue_number: linkedIssueNumber,
+      });
+      linkedIssue = response.data;
+    } catch (error) {
+      actualCore.setFailed(formatPrGitHubError(error, linkedIssueNumber));
+      return undefined;
+    }
+
+    const report = await runIssueLint(linkedIssue.body ?? "", {
+      title: linkedIssue.title,
     });
-    linkedIssue = response.data;
-  } catch (error) {
-    actualCore.setFailed(formatPrGitHubError(error, linkedIssueNumber));
-    return undefined;
+    reports.push({ issueNumber: linkedIssueNumber, report });
   }
 
-  const report = await runIssueLint(linkedIssue.body ?? "", {
-    title: linkedIssue.title,
-  });
+  const combinedMarkdown = reports
+    .map(({ report }) => formatMarkdown(report))
+    .join("\n\n---\n\n");
 
-  const markdown = formatMarkdown(report);
   if (inputs.dryRun) {
     actualCore.info(
-      `[dry-run] Linked issue #${linkedIssueNumber} lint report:\n${markdown}`,
+      `[dry-run] Linked issue lint report (${linkedNumbers.map((n) => `#${n}`).join(", ")}):\n${combinedMarkdown}`,
     );
   }
-  await actualCore.summary.addRaw(markdown, true).write();
+  await actualCore.summary.addRaw(combinedMarkdown, true).write();
 
-  actualCore.setOutput("score", String(report.score));
+  const minScore = Math.min(...reports.map(({ report }) => report.score));
+  const complexities = reports
+    .map(({ report }) => report.meta?.suggestedComplexity)
+    .filter((c): c is string => Boolean(c));
+  const firstEntry = reports[0];
+
+  actualCore.setOutput("score", String(minScore));
   actualCore.setOutput(
     "suggested-complexity",
-    report.meta?.suggestedComplexity ?? "",
+    reports.length === 1
+      ? (firstEntry?.report.meta?.suggestedComplexity ?? "")
+      : complexities.join(", "),
   );
-  actualCore.setOutput("report-json", formatJson(report));
+  actualCore.setOutput(
+    "report-json",
+    reports.length === 1 && firstEntry
+      ? formatJson(firstEntry.report)
+      : JSON.stringify(
+        reports.map(({ report }) => report),
+        null,
+        2,
+      ),
+  );
 
-  if (inputs.failOnLowScore && report.score < inputs.minScore) {
+  if (inputs.failOnLowScore && minScore < inputs.minScore) {
+    const failing = reports
+      .filter(({ report }) => report.score < inputs.minScore)
+      .map(({ issueNumber, report }) => `#${issueNumber} (${report.score})`)
+      .join(", ");
     actualCore.setFailed(
-      `Linked issue #${linkedIssueNumber} readiness score ${report.score} is below the minimum threshold ${inputs.minScore}.`,
+      reports.length === 1 && firstEntry
+        ? `Linked issue #${firstEntry.issueNumber} readiness score ${firstEntry.report.score} is below the minimum threshold ${inputs.minScore}.`
+        : `Linked issues below minimum threshold ${inputs.minScore}: ${failing}.`,
     );
   }
 
-  return report;
+  return firstEntry?.report;
 }

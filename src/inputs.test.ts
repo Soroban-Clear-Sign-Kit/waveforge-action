@@ -29,6 +29,8 @@ describe("readInputs", () => {
       comment: true,
       dryRun: false,
       failOnLowScore: false,
+      failOnWarn: false,
+      labelBelowScore: "",
       githubToken: "",
     });
     expect(core.setFailed).not.toHaveBeenCalled();
@@ -235,8 +237,26 @@ describe("readInputs", () => {
       comment: false,
       dryRun: false,
       failOnLowScore: true,
+      failOnWarn: false,
+      labelBelowScore: "",
       githubToken: "",
     });
+    expect(core.setFailed).not.toHaveBeenCalled();
+  });
+
+  it("parses fail-on-warn and label-below-score inputs", () => {
+    vi.mocked(core.getInput).mockImplementation((name) => {
+      if (name === "fail-on-warn") return "true";
+      if (name === "label-below-score") return "  needs-detail  ";
+      return "";
+    });
+    vi.mocked(core.getBooleanInput).mockImplementation((name) => name === "fail-on-warn");
+
+    const inputs = readInputs();
+
+    expect(inputs).not.toBeNull();
+    expect(inputs?.failOnWarn).toBe(true);
+    expect(inputs?.labelBelowScore).toBe("needs-detail");
     expect(core.setFailed).not.toHaveBeenCalled();
   });
 
