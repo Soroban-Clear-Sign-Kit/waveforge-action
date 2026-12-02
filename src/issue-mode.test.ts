@@ -92,6 +92,7 @@ describe("runIssueMode", () => {
       failOnLowScore: false,
       failOnWarn: false,
       labelBelowScore: "",
+      skipLabels: [],
       githubToken: "ghp_ultra_secret_test_token_9999",
     };
   });
@@ -366,5 +367,53 @@ describe("runIssueMode", () => {
       name: "needs-detail",
     });
     expect(mockCore.setFailed).not.toHaveBeenCalled();
+  });
+});
+
+describe("runIssueMode skip-labels", () => {
+  const baseInputs = {
+    mode: "issue" as const,
+    minScore: 60,
+    network: "testnet" as const,
+    rpcUrl: undefined,
+    offline: true,
+    comment: true,
+    dryRun: false,
+    failOnLowScore: false,
+    failOnWarn: false,
+    labelBelowScore: "",
+    skipLabels: ["question", "discussion"],
+    githubToken: "test-token",
+  };
+
+  it("skips linting and GitHub API calls when an issue carries a matching label (case-insensitive)", async () => {
+    const info = vi.fn();
+    const createComment = vi.fn();
+    const result = await runIssueMode(baseInputs, {
+      core: { info, warning: vi.fn(), setFailed: vi.fn(), setOutput: vi.fn(), summary: { addRaw: vi.fn().mockReturnThis(), write: vi.fn() } } as unknown as NonNullable<Parameters<typeof runIssueMode>[1]>["core"],
+      context: {
+        payload: { issue: { number: 12, title: "Need help", body: "How does this work?", state: "open", labels: [{ name: "Question" }] } },
+        repo: { owner: "acme", repo: "demo" },
+      },
+      octokit: { rest: { issues: { listComments: vi.fn(), createComment, updateComment: vi.fn(), addLabels: vi.fn(), removeLabel: vi.fn() } } },
+    });
+    expect(result).toBeUndefined();
+    expect(info).toHaveBeenCalledWith(expect.stringContaining("Skipping issue #12"));
+    expect(createComment).not.toHaveBeenCalled();
+  });
+
+  it("continues linting when issue labels do not match skipLabels or skipLabels is empty", async () => {
+    const createComment = vi.fn().mockResolvedValue({});
+    const listComments = vi.fn().mockResolvedValue({ data: [] });
+    const result = await runIssueMode(baseInputs, {
+      core: { info: vi.fn(), warning: vi.fn(), setFailed: vi.fn(), setOutput: vi.fn(), summary: { addRaw: vi.fn().mockReturnThis(), write: vi.fn() } } as unknown as NonNullable<Parameters<typeof runIssueMode>[1]>["core"],
+      context: {
+        payload: { issue: { number: 13, title: "Add feature X", body: "## Context\nDetails\n## Requirements\n- Item\n## Done when\n- [ ] Done", state: "open", labels: [{ name: "enhancement" }] } },
+        repo: { owner: "acme", repo: "demo" },
+      },
+      octokit: { rest: { issues: { listComments, createComment, updateComment: vi.fn(), addLabels: vi.fn(), removeLabel: vi.fn() } } },
+    });
+    expect(result).toBeDefined();
+    expect(listComments).toHaveBeenCalled();
   });
 });

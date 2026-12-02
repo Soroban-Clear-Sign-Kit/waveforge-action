@@ -14,6 +14,7 @@ export interface ActionInputs {
   failOnLowScore: boolean;
   failOnWarn: boolean;
   labelBelowScore: string;
+  skipLabels: string[];
   githubToken: string;
 }
 
@@ -84,7 +85,13 @@ export function readInputs(): ActionInputs | null {
       return null;
     }
 
-    const githubToken = core.getInput("github-token");
+    const skipLabels = core
+    .getInput("skip-labels")
+    .split(",")
+    .map((label) => label.trim().toLowerCase())
+    .filter(Boolean);
+
+  const githubToken = core.getInput("github-token");
     if (githubToken) {
       core.setSecret(githubToken);
     }
@@ -100,6 +107,7 @@ export function readInputs(): ActionInputs | null {
       failOnLowScore,
       failOnWarn,
       labelBelowScore,
+      skipLabels,
       githubToken,
     };
   } catch (error) {

@@ -99,6 +99,7 @@ describe("runRepoMode", () => {
       failOnLowScore: false,
       failOnWarn: false,
       labelBelowScore: "",
+      skipLabels: [],
       githubToken: "ghp_dummy_token",
     };
   });

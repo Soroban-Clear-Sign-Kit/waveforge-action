@@ -91,6 +91,7 @@ jobs:
 | `fail-on-low-score` | Fail the workflow step if score is below `min-score` | `false` | `"false"` |
 | `fail-on-warn` | Fail the workflow step if any repository check returns a warning | `false` | `"false"` |
 | `label-below-score` | Optional issue label to apply when score is below `min-score` and remove when score meets `min-score` | `false` | `""` |
+| `skip-labels` | Optional comma-separated list of issue labels to skip linting for | `false` | `""` |
 | `github-token` | GitHub token for GitHub API interactions | `false` | `"${{ github.token }}"` |
 
 ---

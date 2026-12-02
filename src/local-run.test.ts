@@ -55,6 +55,7 @@ describe("examples/events/issue-opened.json", () => {
         failOnLowScore: true,
         failOnWarn: false,
         labelBelowScore: "",
+      skipLabels: [],
         githubToken: "",
       },
       {

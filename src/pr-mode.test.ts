@@ -126,6 +126,7 @@ describe("runPullRequestMode", () => {
       failOnLowScore: false,
       failOnWarn: false,
       labelBelowScore: "",
+      skipLabels: [],
       githubToken: "ghp_test_token",
     };
     mockDeps = {
