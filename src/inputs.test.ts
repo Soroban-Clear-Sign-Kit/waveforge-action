@@ -31,6 +31,7 @@ describe("readInputs", () => {
       failOnLowScore: false,
       failOnWarn: false,
       labelBelowScore: "",
+      commentHeader: "",
       githubToken: "",
     });
     expect(core.setFailed).not.toHaveBeenCalled();
@@ -239,6 +240,7 @@ describe("readInputs", () => {
       failOnLowScore: true,
       failOnWarn: false,
       labelBelowScore: "",
+      commentHeader: "",
       githubToken: "",
     });
     expect(core.setFailed).not.toHaveBeenCalled();
@@ -290,5 +292,20 @@ describe("readInputs", () => {
         expect(core.setFailed).toHaveBeenCalledTimes(1);
       }
     }
+  });
+});
+
+describe("comment-header input", () => {
+  it("defaults commentHeader to empty string and trims custom header", () => {
+    vi.clearAllMocks();
+    vi.mocked(core.getInput).mockReturnValue("");
+    const def = readInputs();
+    expect(def?.commentHeader).toBe("");
+
+    vi.mocked(core.getInput).mockImplementation((name) =>
+      name === "comment-header" ? "  Welcome to Wave cohort!  " : ""
+    );
+    const custom = readInputs();
+    expect(custom?.commentHeader).toBe("Welcome to Wave cohort!");
   });
 });

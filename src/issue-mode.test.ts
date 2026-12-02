@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type * as core from "@actions/core";
-import { runIssueMode, MARKER, WAVEFORGE_VERSION, type IssueModeDeps, type OctokitLike } from "./issue-mode.js";
+import { runIssueMode, buildCommentBody, MARKER, WAVEFORGE_VERSION, type IssueModeDeps, type OctokitLike } from "./issue-mode.js";
 import type { ActionInputs } from "./inputs.js";
 
 describe("runIssueMode", () => {
@@ -92,6 +92,7 @@ describe("runIssueMode", () => {
       failOnLowScore: false,
       failOnWarn: false,
       labelBelowScore: "",
+      commentHeader: "",
       githubToken: "ghp_ultra_secret_test_token_9999",
     };
   });
@@ -366,5 +367,42 @@ describe("runIssueMode", () => {
       name: "needs-detail",
     });
     expect(mockCore.setFailed).not.toHaveBeenCalled();
+  });
+
+  it("includes trimmed commentHeader in posted issue comment via runIssueMode", async () => {
+    const customInputs = { ...defaultInputs, commentHeader: "  Welcome! Read the guide first.  " };
+    await runIssueMode(customInputs, mockDeps);
+    expect(mockOctokit.rest.issues.createComment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringMatching(/^<!-- waveforge -->\n\nWelcome! Read the guide first\.\n\n/),
+      })
+    );
+  });
+
+});
+
+describe("buildCommentBody comment-header", () => {
+  const sampleReport: Parameters<typeof buildCommentBody>[0] = {
+    kind: "issue",
+    target: "test-owner/test-repo#42",
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    score: 85,
+    results: [],
+    meta: { suggestedComplexity: "Trivial (100)" },
+  };
+
+  it("renders without header when omitted or whitespace-only", () => {
+    const withoutHeader = buildCommentBody(sampleReport);
+    const whitespaceHeader = buildCommentBody(sampleReport, "   ");
+    expect(withoutHeader.startsWith("<!-- waveforge -->\n\n")).toBe(true);
+    expect(whitespaceHeader).toBe(withoutHeader);
+  });
+
+  it("places trimmed custom header between marker and report", () => {
+    const body = buildCommentBody(sampleReport, "  Cohort onboarding note  ");
+    const lines = body.split("\n\n");
+    expect(lines[0]).toBe("<!-- waveforge -->");
+    expect(lines[1]).toBe("Cohort onboarding note");
+    expect(lines.length).toBeGreaterThan(2);
   });
 });
