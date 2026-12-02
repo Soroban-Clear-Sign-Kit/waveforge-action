@@ -1,0 +1,39 @@
+name: Stellar Testnet E2E
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testnet-e2e:
+    name: Live Stellar Testnet Soroban Verification
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run live Stellar Testnet integration test
+        env:
+          WAVEFORGE_LIVE_TESTNET: "1"
+        run: pnpm test
+
+      - name: Run local-run harness against Soroban fixture on Testnet
+        run: node scripts/local-run.mjs --mode repo --network testnet --offline false examples/fixtures/soroban-repo

@@ -45,7 +45,18 @@ describe("action.yml", () => {
     expect(inputs["comment"]?.["default"]).toBe("true");
     expect(inputs["dry-run"]?.["default"]).toBe("false");
     expect(inputs["fail-on-low-score"]?.["default"]).toBe("false");
+    expect(inputs["fail-on-warn"]?.["default"]).toBe("false");
+    expect(inputs["label-below-score"]?.["default"]).toBe("");
     expect(inputs["github-token"]?.["default"]).toBe("${{ github.token }}");
+  });
+
+  it("declares non-empty branding icon and color for GitHub Marketplace", () => {
+    const branding = action["branding"] as Record<string, unknown> | undefined;
+    expect(branding).toBeDefined();
+    expect(typeof branding?.["icon"]).toBe("string");
+    expect((branding?.["icon"] as string).trim().length).toBeGreaterThan(0);
+    expect(typeof branding?.["color"]).toBe("string");
+    expect((branding?.["color"] as string).trim().length).toBeGreaterThan(0);
   });
 
   it("declares all required outputs", () => {
@@ -326,5 +337,34 @@ describe("repository documentation audit", () => {
       dependencies: Record<string, string>;
     };
     expect(WAVEFORGE_VERSION).toBe(pkg.dependencies["waveforge-stellar"]);
+  });
+
+  it("validates .github/workflows/testnet-e2e.yml schedule, dispatch, and least-privilege permissions", () => {
+    const wfPath = resolve(repoRoot, ".github", "workflows", "testnet-e2e.yml");
+    expect(existsSync(wfPath)).toBe(true);
+    const wf = parse(readFileSync(wfPath, "utf8")) as Record<string, unknown>;
+    const on = wf["on"] as Record<string, unknown>;
+    expect(on["schedule"]).toBeDefined();
+    expect("workflow_dispatch" in on).toBe(true);
+    const perms = wf["permissions"] as Record<string, unknown>;
+    expect(perms["contents"]).toBe("read");
+    expect(readFileSync(wfPath, "utf8")).toContain("WAVEFORGE_LIVE_TESTNET");
+  });
+
+  it("verifies docs/MARKETPLACE-CHECKLIST.md exists, is linked from CONTRIBUTING.md, and README images exist", () => {
+    expect(existsSync(resolve(repoRoot, "docs", "MARKETPLACE-CHECKLIST.md"))).toBe(true);
+    const contributing = readFileSync(resolve(repoRoot, "CONTRIBUTING.md"), "utf8");
+    expect(contributing).toContain("docs/MARKETPLACE-CHECKLIST.md");
+
+    const readme = readFileSync(resolve(repoRoot, "README.md"), "utf8");
+    const imageMatches = [...readme.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)];
+    expect(imageMatches.length).toBeGreaterThanOrEqual(2);
+    for (const match of imageMatches) {
+      const assetRel = match[1];
+      expect(assetRel).toBeTruthy();
+      if (assetRel && !assetRel.startsWith("http")) {
+        expect(existsSync(resolve(repoRoot, assetRel))).toBe(true);
+      }
+    }
   });
 });
