@@ -14,6 +14,7 @@ export interface ActionInputs {
   failOnLowScore: boolean;
   failOnWarn: boolean;
   labelBelowScore: string;
+  sarifFile: string;
   githubToken: string;
 }
 
@@ -84,7 +85,8 @@ export function readInputs(): ActionInputs | null {
       return null;
     }
 
-    const githubToken = core.getInput("github-token");
+    const sarifFile = core.getInput("sarif-file").trim();
+  const githubToken = core.getInput("github-token");
     if (githubToken) {
       core.setSecret(githubToken);
     }
@@ -100,6 +102,7 @@ export function readInputs(): ActionInputs | null {
       failOnLowScore,
       failOnWarn,
       labelBelowScore,
+      sarifFile,
       githubToken,
     };
   } catch (error) {

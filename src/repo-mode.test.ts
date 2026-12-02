@@ -99,6 +99,7 @@ describe("runRepoMode", () => {
       failOnLowScore: false,
       failOnWarn: false,
       labelBelowScore: "",
+      sarifFile: "",
       githubToken: "ghp_dummy_token",
     };
   });
@@ -403,3 +404,5 @@ describe("parseFileLine fuzz", () => {
     }
   });
 });
+
+it("writes sarif-file in repo mode", async () => { const fsM = await import("node:fs"), osM = await import("node:os"), pM = await import("node:path"); const d = fsM.mkdtempSync(pM.join(osM.tmpdir(), "wf-")); await runRepoMode({ mode: "repo", minScore: 60, network: "testnet", offline: true, comment: false, dryRun: false, failOnLowScore: false, failOnWarn: false, labelBelowScore: "", sarifFile: "sub/out.sarif", githubToken: "" }, { workspaceRoot: d, core: { info: vi.fn(), warning: vi.fn(), error: vi.fn(), setFailed: vi.fn(), setOutput: vi.fn(), summary: { addRaw: vi.fn().mockReturnThis(), write: vi.fn() } } as never, runRepoChecks: vi.fn().mockResolvedValue({ kind: "repo", target: d, generatedAt: "2026-01-01T00:00:00Z", score: 50, results: [{ id: "R1", title: "T", status: "fail", message: "M", evidence: ["README.md:5"] }], meta: { suggestedComplexity: "Trivial (100)" } }) }); expect(JSON.parse(fsM.readFileSync(pM.join(d, "sub/out.sarif"), "utf8")).version).toBe("2.1.0"); });
