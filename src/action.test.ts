@@ -165,6 +165,29 @@ describe("example workflows", () => {
     expect(withBlock?.["mode"]).toBe("issue");
   });
 
+  it("parses examples/pr-lint.yml with permissions issues: read and uses Soroban-Clear-Sign-Kit/waveforge-action@v1", () => {
+    const raw = readFileSync(resolve(examplesDir, "pr-lint.yml"), "utf8");
+    const wf = parse(raw) as Record<string, unknown>;
+    expect(wf).toBeDefined();
+    const on = wf["on"] as Record<string, unknown>;
+    expect(on).toBeDefined();
+    const pullRequest = on["pull_request"] as Record<string, unknown>;
+    expect(pullRequest).toBeDefined();
+    expect(pullRequest["types"]).toEqual(["opened", "edited", "reopened"]);
+    const jobs = wf["jobs"] as Record<string, Record<string, unknown>>;
+    const job = jobs["pr-lint"];
+    expect(job).toBeDefined();
+    const perms = (job?.["permissions"] ?? wf["permissions"]) as Record<string, unknown>;
+    expect(perms?.["issues"]).toBe("read");
+    const steps = job?.["steps"] as Array<Record<string, unknown>>;
+    const actionStep = steps.find(
+      (s) => s["uses"] === "Soroban-Clear-Sign-Kit/waveforge-action@v1",
+    );
+    expect(actionStep).toBeDefined();
+    const withBlock = actionStep?.["with"] as Record<string, unknown>;
+    expect(withBlock?.["mode"]).toBe("pull_request");
+  });
+
   it("parses examples/repo-check.yml with permissions contents: read and uses Soroban-Clear-Sign-Kit/waveforge-action@v1", () => {
     const raw = readFileSync(resolve(examplesDir, "repo-check.yml"), "utf8");
     const wf = parse(raw) as Record<string, unknown>;

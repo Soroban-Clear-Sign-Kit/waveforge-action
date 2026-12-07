@@ -77,6 +77,35 @@ jobs:
 
 ---
 
+### 3. Pull Request Linked-Issue Linting (`.github/workflows/pr-lint.yml`)
+
+See [`examples/pr-lint.yml`](examples/pr-lint.yml):
+
+```yaml
+name: WaveForge Pull Request Lint
+
+on:
+  pull_request:
+    types: [opened, edited, reopened]
+
+permissions:
+  issues: read
+
+jobs:
+  pr-lint:
+    name: Lint Linked Issues with WaveForge
+    runs-on: ubuntu-latest
+    permissions:
+      issues: read
+    steps:
+      - name: Lint linked issues
+        uses: Soroban-Clear-Sign-Kit/waveforge-action@v1
+        with:
+          mode: pull_request
+```
+
+---
+
 ## Inputs
 
 | Input | Description | Required | Default |
