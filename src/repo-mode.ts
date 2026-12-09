@@ -23,7 +23,10 @@ interface CachedLedgerEntry {
   wasmHashHex?: string;
 }
 
+export const DEFAULT_RPC_CACHE_TTL_MS = 300_000;
+
 interface CachedLedgerResponse {
+  cachedAt: number;
   latestLedger: number;
   entries: CachedLedgerEntry[];
 }
@@ -32,6 +35,8 @@ export interface RpcCacheOptions {
   network: string;
   rpcUrl?: string;
   cacheDir?: string;
+  ttlMs?: number;
+  now?: () => number;
 }
 
 function serializeLedgerEntry(entry: LedgerEntryItem): CachedLedgerEntry {
@@ -130,6 +135,8 @@ export function createCachedRpcClient(
   }
 
   const cacheFolder = join(baseDir, "waveforge-rpc-cache");
+  const ttlMs = options.ttlMs ?? DEFAULT_RPC_CACHE_TTL_MS;
+  const nowFn = options.now ?? Date.now;
 
   return {
     async getLedgerEntries(...keys) {
@@ -157,7 +164,14 @@ export function createCachedRpcClient(
           const parsed = JSON.parse(
             readFileSync(cacheFile, "utf8"),
           ) as CachedLedgerResponse;
+          const ageMs =
+            typeof parsed.cachedAt === "number"
+              ? nowFn() - parsed.cachedAt
+              : Number.POSITIVE_INFINITY;
           if (
+            ttlMs > 0 &&
+            ageMs >= 0 &&
+            ageMs <= ttlMs &&
             typeof parsed.latestLedger === "number" &&
             Array.isArray(parsed.entries)
           ) {
@@ -178,6 +192,7 @@ export function createCachedRpcClient(
       try {
         mkdirSync(cacheFolder, { recursive: true });
         const payload: CachedLedgerResponse = {
+          cachedAt: nowFn(),
           latestLedger: response.latestLedger,
           entries: (response.entries ?? []).map(serializeLedgerEntry),
         };
