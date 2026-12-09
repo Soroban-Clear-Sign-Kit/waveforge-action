@@ -90,6 +90,7 @@ jobs:
 | `dry-run` | Preview comments and summaries without creating or updating GitHub comments | `false` | `"false"` |
 | `fail-on-low-score` | Fail the workflow step if score is below `min-score` | `false` | `"false"` |
 | `fail-on-warn` | Fail the workflow step if any repository check returns a warning | `false` | `"false"` |
+| `skip-labels` | `""` | Comma-separated issue labels to opt out of issue linting (case-insensitive) |
 | `label-below-score` | Optional issue label to apply when score is below `min-score` and remove when score meets `min-score` | `false` | `""` |
 | `github-token` | GitHub token for GitHub API interactions | `false` | `"${{ github.token }}"` |
 

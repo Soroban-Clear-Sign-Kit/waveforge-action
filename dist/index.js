@@ -87523,6 +87523,7 @@ function readInputs() {
     const failOnLowScore = getInput("fail-on-low-score") ? getBooleanInput("fail-on-low-score") : false;
     const failOnWarn = getInput("fail-on-warn") ? getBooleanInput("fail-on-warn") : false;
     const labelBelowScore = getInput("label-below-score").trim();
+    const skipLabels = getInput("skip-labels").split(",").map((l) => l.trim().toLowerCase()).filter((l) => l.length > 0);
     const rpcUrl = getInput("rpc-url") || void 0;
     if (rpcUrl) {
       let parsedUrl;
@@ -87560,6 +87561,7 @@ function readInputs() {
       failOnLowScore,
       failOnWarn,
       labelBelowScore,
+      skipLabels,
       githubToken
     };
   } catch (error2) {
@@ -90025,6 +90027,16 @@ async function runIssueMode(inputs, deps) {
       `Skipping issue #${issue2.number ?? "unknown"}: authored by bot account "${issue2.user.login ?? "unknown"}".`
     );
     return void 0;
+  }
+  const skipLabels = (inputs.skipLabels ?? []).map((l) => l.trim().toLowerCase()).filter((l) => l.length > 0);
+  if (skipLabels.length > 0 && Array.isArray(issue2.labels)) {
+    const matchedLabel = issue2.labels.map((l) => typeof l === "string" ? l : l?.name ?? "").find((name) => skipLabels.includes(name.trim().toLowerCase()));
+    if (matchedLabel) {
+      actualCore.info(
+        `Skipping issue #${issue2.number ?? "unknown"}: matched skip-labels entry "${matchedLabel}".`
+      );
+      return void 0;
+    }
   }
   const title = issue2.title;
   const body = issue2.body ?? "";

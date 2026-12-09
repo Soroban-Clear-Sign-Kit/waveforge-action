@@ -368,3 +368,67 @@ describe("runIssueMode", () => {
     expect(mockCore.setFailed).not.toHaveBeenCalled();
   });
 });
+
+
+describe("runIssueMode skip-labels (#16)", () => {
+  it("skips linting and GitHub API calls when an issue label matches skip-labels case-insensitively", async () => {
+    const info = vi.fn();
+    const setOutput = vi.fn();
+    const setFailed = vi.fn();
+    const listComments = vi.fn();
+    const createComment = vi.fn();
+
+    const report = await runIssueMode(
+      {
+        mode: "issue",
+        minScore: 70,
+        network: "testnet",
+        offline: false,
+        comment: true,
+        dryRun: false,
+        failOnLowScore: false,
+        failOnWarn: false,
+        labelBelowScore: "",
+        skipLabels: ["no-lint", "wontfix"],
+        githubToken: "ghp_test",
+      },
+      {
+        core: {
+          info,
+          setOutput,
+          setFailed,
+          warning: vi.fn(),
+          error: vi.fn(),
+        } as unknown as typeof core,
+        context: {
+          payload: {
+            issue: {
+              number: 42,
+              title: "Skip me",
+              body: "Short body",
+              state: "open",
+              labels: [{ name: "Enhancement" }, { name: "WontFix" }],
+            },
+          },
+          repo: { owner: "org", repo: "repo" },
+        },
+        octokit: {
+          rest: {
+            issues: {
+              listComments,
+              createComment,
+              updateComment: vi.fn(),
+            },
+          },
+        },
+      },
+    );
+
+    expect(report).toBeUndefined();
+    expect(info).toHaveBeenCalledWith(expect.stringContaining('matched skip-labels entry "WontFix"'));
+    expect(setOutput).not.toHaveBeenCalled();
+    expect(setFailed).not.toHaveBeenCalled();
+    expect(listComments).not.toHaveBeenCalled();
+    expect(createComment).not.toHaveBeenCalled();
+  });
+});

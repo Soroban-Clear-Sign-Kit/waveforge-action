@@ -31,6 +31,7 @@ describe("readInputs", () => {
       failOnLowScore: false,
       failOnWarn: false,
       labelBelowScore: "",
+      skipLabels: [],
       githubToken: "",
     });
     expect(core.setFailed).not.toHaveBeenCalled();
@@ -239,6 +240,7 @@ describe("readInputs", () => {
       failOnLowScore: true,
       failOnWarn: false,
       labelBelowScore: "",
+      skipLabels: [],
       githubToken: "",
     });
     expect(core.setFailed).not.toHaveBeenCalled();
@@ -290,5 +292,25 @@ describe("readInputs", () => {
         expect(core.setFailed).toHaveBeenCalledTimes(1);
       }
     }
+  });
+});
+
+
+describe("skip-labels input parsing (#16)", () => {
+  it("parses comma-separated skip-labels with trimming and lowercasing", () => {
+    vi.mocked(core.getInput).mockImplementation((name: string) => {
+      if (name === "skip-labels") return " WontFix, duplicate , , Skip-Lint ";
+      return "";
+    });
+    const parsed = readInputs();
+    expect(parsed).not.toBeNull();
+    expect(parsed?.skipLabels).toEqual(["wontfix", "duplicate", "skip-lint"]);
+  });
+
+  it("defaults skipLabels to an empty array when unset", () => {
+    vi.mocked(core.getInput).mockReturnValue("");
+    const parsed = readInputs();
+    expect(parsed).not.toBeNull();
+    expect(parsed?.skipLabels).toEqual([]);
   });
 });
