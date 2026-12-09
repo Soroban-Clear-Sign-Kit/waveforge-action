@@ -16,6 +16,7 @@ export interface IssueContextPayload {
       login?: string;
       type?: string;
     };
+    labels?: Array<{ name?: string } | string>;
   };
 }
 
@@ -155,6 +156,21 @@ export async function runIssueMode(
       `Skipping issue #${issue.number ?? "unknown"}: authored by bot account "${issue.user.login ?? "unknown"}".`,
     );
     return undefined;
+  }
+
+  const skipLabels = (inputs.skipLabels ?? [])
+    .map((l) => l.trim().toLowerCase())
+    .filter((l) => l.length > 0);
+  if (skipLabels.length > 0 && Array.isArray(issue.labels)) {
+    const matchedLabel = issue.labels
+      .map((l) => (typeof l === "string" ? l : l?.name ?? ""))
+      .find((name) => skipLabels.includes(name.trim().toLowerCase()));
+    if (matchedLabel) {
+      actualCore.info(
+        `Skipping issue #${issue.number ?? "unknown"}: matched skip-labels entry "${matchedLabel}".`,
+      );
+      return undefined;
+    }
   }
 
   const title = issue.title;
