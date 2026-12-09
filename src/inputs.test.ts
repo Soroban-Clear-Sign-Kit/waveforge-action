@@ -31,6 +31,7 @@ describe("readInputs", () => {
       failOnLowScore: false,
       failOnWarn: false,
       labelBelowScore: "",
+      commentHeader: "",
       githubToken: "",
     });
     expect(core.setFailed).not.toHaveBeenCalled();
@@ -239,6 +240,7 @@ describe("readInputs", () => {
       failOnLowScore: true,
       failOnWarn: false,
       labelBelowScore: "",
+      commentHeader: "",
       githubToken: "",
     });
     expect(core.setFailed).not.toHaveBeenCalled();
@@ -257,6 +259,19 @@ describe("readInputs", () => {
     expect(inputs).not.toBeNull();
     expect(inputs?.failOnWarn).toBe(true);
     expect(inputs?.labelBelowScore).toBe("needs-detail");
+    expect(core.setFailed).not.toHaveBeenCalled();
+  });
+
+  it("parses comment-header input and trims surrounding whitespace", () => {
+    vi.mocked(core.getInput).mockImplementation((name) => {
+      if (name === "comment-header") return "  ### Custom Wave Review  ";
+      return "";
+    });
+
+    const inputs = readInputs();
+
+    expect(inputs).not.toBeNull();
+    expect(inputs?.commentHeader).toBe("### Custom Wave Review");
     expect(core.setFailed).not.toHaveBeenCalled();
   });
 

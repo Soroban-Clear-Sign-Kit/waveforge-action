@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type * as core from "@actions/core";
-import { runIssueMode, MARKER, WAVEFORGE_VERSION, type IssueModeDeps, type OctokitLike } from "./issue-mode.js";
+import { buildCommentBody, runIssueMode, MARKER, WAVEFORGE_VERSION, type IssueModeDeps, type OctokitLike } from "./issue-mode.js";
 import type { ActionInputs } from "./inputs.js";
 
 describe("runIssueMode", () => {
@@ -366,5 +366,29 @@ describe("runIssueMode", () => {
       name: "needs-detail",
     });
     expect(mockCore.setFailed).not.toHaveBeenCalled();
+  });
+  it("renders non-empty comment-header between marker and report body", async () => {
+    defaultInputs.commentHeader = "### Custom WaveForge Header";
+
+    await runIssueMode(defaultInputs, mockDeps);
+
+    expect(mockOctokit.rest.issues.createComment).toHaveBeenCalledTimes(1);
+    const createArgs = mockOctokit.rest.issues.createComment.mock.calls[0]?.[0] as { body: string };
+    const markerIdx = createArgs.body.indexOf(MARKER);
+    const headerIdx = createArgs.body.indexOf("### Custom WaveForge Header");
+    const footerIdx = createArgs.body.indexOf("*Evaluated by WaveForge");
+    expect(markerIdx).toBe(0);
+    expect(headerIdx).toBeGreaterThan(markerIdx);
+    expect(footerIdx).toBeGreaterThan(headerIdx);
+  });
+
+  it("omits extra blank sections when comment-header is empty or whitespace", async () => {
+    defaultInputs.comment = false;
+    const report = await runIssueMode(defaultInputs, mockDeps);
+    expect(report).toBeDefined();
+    if (!report) return;
+
+    expect(buildCommentBody(report, "")).toBe(buildCommentBody(report));
+    expect(buildCommentBody(report, "   ")).toBe(buildCommentBody(report));
   });
 });
