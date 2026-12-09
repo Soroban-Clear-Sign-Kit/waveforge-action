@@ -403,3 +403,55 @@ describe("parseFileLine fuzz", () => {
     }
   });
 });
+
+describe("createCachedRpcClient TTL expiration", () => {
+  it("hits cache within ttlMs and refreshes from RPC after ttlMs expires", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "wf-ttl-cache-"));
+    let currentTime = 1_700_000_000_000;
+    let callCount = 0;
+
+    const inner: RpcClientLike = {
+      async getLedgerEntries(...keys) {
+        callCount += 1;
+        return {
+          latestLedger: 1000 + callCount,
+          entries: keys.map((key) => ({
+            key,
+            val: {} as never,
+            liveUntilLedgerSeq: 2000 + callCount,
+            lastModifiedLedgerSeq: 900 + callCount,
+          })),
+        };
+      },
+    };
+
+    try {
+      const client = createCachedRpcClient(inner, {
+        network: "testnet",
+        rpcUrl: "https://soroban-testnet.stellar.org",
+        cacheDir: tmpDir,
+        ttlMs: 5_000,
+        now: () => currentTime,
+      });
+      const fakeKey = { toXdr: () => "AAAA_TTL_KEY" } as never;
+
+      const first = await client.getLedgerEntries(fakeKey);
+      expect(callCount).toBe(1);
+      expect(first.latestLedger).toBe(1001);
+
+      // Within TTL: should return cached entry without calling inner RPC
+      currentTime += 4_999;
+      const second = await client.getLedgerEntries(fakeKey);
+      expect(callCount).toBe(1);
+      expect(second.latestLedger).toBe(1001);
+
+      // Past TTL: should bypass stale cache and fetch fresh response
+      currentTime += 2;
+      const third = await client.getLedgerEntries(fakeKey);
+      expect(callCount).toBe(2);
+      expect(third.latestLedger).toBe(1002);
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

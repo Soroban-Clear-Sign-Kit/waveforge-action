@@ -90256,6 +90256,7 @@ ${combinedMarkdown}`
 import { createHash } from "crypto";
 import { existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, writeFileSync } from "fs";
 import { join as join3 } from "path";
+var DEFAULT_RPC_CACHE_TTL_MS = 3e5;
 function serializeLedgerEntry(entry) {
   const cached = {
     keyXdr: entry.key.toXdr("base64"),
@@ -90324,6 +90325,8 @@ function createCachedRpcClient(inner, options) {
     return inner;
   }
   const cacheFolder = join3(baseDir, "waveforge-rpc-cache");
+  const ttlMs = options.ttlMs ?? DEFAULT_RPC_CACHE_TTL_MS;
+  const nowFn = options.now ?? Date.now;
   return {
     async getLedgerEntries(...keys) {
       const keyByXdr = /* @__PURE__ */ new Map();
@@ -90346,7 +90349,8 @@ function createCachedRpcClient(inner, options) {
           const parsed = JSON.parse(
             readFileSync2(cacheFile, "utf8")
           );
-          if (typeof parsed.latestLedger === "number" && Array.isArray(parsed.entries)) {
+          const ageMs = typeof parsed.cachedAt === "number" ? nowFn() - parsed.cachedAt : Number.POSITIVE_INFINITY;
+          if (ttlMs > 0 && ageMs >= 0 && ageMs <= ttlMs && typeof parsed.latestLedger === "number" && Array.isArray(parsed.entries)) {
             return {
               latestLedger: parsed.latestLedger,
               entries: parsed.entries.map(
@@ -90361,6 +90365,7 @@ function createCachedRpcClient(inner, options) {
       try {
         mkdirSync(cacheFolder, { recursive: true });
         const payload = {
+          cachedAt: nowFn(),
           latestLedger: response.latestLedger,
           entries: (response.entries ?? []).map(serializeLedgerEntry)
         };
