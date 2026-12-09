@@ -90318,6 +90318,74 @@ function deserializeLedgerEntry(cached, keyByXdr) {
     lastModifiedLedgerSeq: cached.lastModifiedLedgerSeq
   };
 }
+var DEFAULT_RPC_MAX_RETRIES = 2;
+var DEFAULT_RPC_BASE_DELAY_MS = 250;
+function isTransientRpcError(err) {
+  if (!err || typeof err !== "object") {
+    const msg2 = String(err ?? "").toLowerCase();
+    return /(429|502|503|504|500|timeout|timed out|econnreset|etimedout|eai_again|enotfound|fetch failed|network|rate limit|temporarily unavailable)/i.test(
+      msg2
+    );
+  }
+  const rec = err;
+  const status = typeof rec.status === "number" ? rec.status : typeof rec.statusCode === "number" ? rec.statusCode : void 0;
+  if (status !== void 0) {
+    if (status === 429 || status >= 500 && status <= 599) {
+      return true;
+    }
+    if (status >= 400 && status < 500) {
+      return false;
+    }
+  }
+  const code = typeof rec.code === "string" ? rec.code.toUpperCase() : "";
+  if ([
+    "ECONNRESET",
+    "ETIMEDOUT",
+    "ECONNREFUSED",
+    "EAI_AGAIN",
+    "ENOTFOUND",
+    "UND_ERR_CONNECT_TIMEOUT",
+    "UND_ERR_HEADERS_TIMEOUT",
+    "UND_ERR_SOCKET"
+  ].includes(code)) {
+    return true;
+  }
+  const msg = typeof rec.message === "string" ? rec.message : "";
+  if (/(invalid.?argument|bad request|malformed|400|401|403|404|422)/i.test(msg)) {
+    return false;
+  }
+  if (/(429|500|502|503|504|timeout|timed out|econnreset|etimedout|eai_again|enotfound|fetch failed|network|rate limit|too many requests|service unavailable|bad gateway|gateway timeout)/i.test(
+    msg
+  )) {
+    return true;
+  }
+  if (rec.cause && rec.cause !== err) {
+    return isTransientRpcError(rec.cause);
+  }
+  return false;
+}
+function createRetryingRpcClient(inner, options = {}) {
+  const maxRetries = Math.max(0, options.maxRetries ?? DEFAULT_RPC_MAX_RETRIES);
+  const baseDelayMs = Math.max(0, options.baseDelayMs ?? DEFAULT_RPC_BASE_DELAY_MS);
+  const sleepFn = options.sleep ?? ((ms) => new Promise((resolve2) => setTimeout(resolve2, ms)));
+  return {
+    async getLedgerEntries(...keys) {
+      let attempt = 0;
+      while (true) {
+        try {
+          return await inner.getLedgerEntries(...keys);
+        } catch (err) {
+          if (attempt >= maxRetries || !isTransientRpcError(err)) {
+            throw err;
+          }
+          const delayMs = baseDelayMs * Math.pow(2, attempt);
+          attempt += 1;
+          await sleepFn(delayMs);
+        }
+      }
+    }
+  };
+}
 function createCachedRpcClient(inner, options) {
   const baseDir = options.cacheDir ?? process.env.RUNNER_TEMP;
   if (!baseDir) {
@@ -90402,7 +90470,7 @@ async function runRepoMode(inputs, deps) {
     return void 0;
   }
   const checkFn = deps?.runRepoChecks ?? runRepoChecks;
-  const cachedRpc = deps?.rpc ? createCachedRpcClient(deps.rpc, {
+  const cachedRpc = deps?.rpc ? createCachedRpcClient(createRetryingRpcClient(deps.rpc), {
     network: inputs.network,
     rpcUrl: inputs.rpcUrl,
     cacheDir: deps.cacheDir
