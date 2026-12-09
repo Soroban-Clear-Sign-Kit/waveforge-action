@@ -88,8 +88,13 @@ function formatGitHubApiError(error: unknown, action: string): string {
   return `GitHub API error while ${action}: ${message}`;
 }
 
-export function buildCommentBody(report: Report): string {
-  const sections: string[] = [MARKER, formatMarkdown(report)];
+export function buildCommentBody(report: Report, header?: string): string {
+  const sections: string[] = [MARKER];
+  const trimmedHeader = header?.trim();
+  if (trimmedHeader) {
+    sections.push(trimmedHeader);
+  }
+  sections.push(formatMarkdown(report));
 
   const complexity = report.meta?.suggestedComplexity;
   if (complexity) {
@@ -172,7 +177,7 @@ export async function runIssueMode(
 
   if (inputs.dryRun) {
     actualCore.info(
-      `[dry-run] Skipping GitHub comment API calls for issue #${issue.number ?? "unknown"}. Preview:\n${buildCommentBody(report)}`,
+      `[dry-run] Skipping GitHub comment API calls for issue #${issue.number ?? "unknown"}. Preview:\n${buildCommentBody(report, inputs.commentHeader)}`,
     );
   } else if (inputs.comment) {
     if (!inputs.githubToken && !deps?.octokit) {
@@ -197,7 +202,7 @@ export async function runIssueMode(
       return undefined;
     }
 
-    const commentBody = buildCommentBody(report);
+    const commentBody = buildCommentBody(report, inputs.commentHeader);
     try {
       const existingCommentId = await findExistingComment(
         actualOctokit,

@@ -87523,6 +87523,7 @@ function readInputs() {
     const failOnLowScore = getInput("fail-on-low-score") ? getBooleanInput("fail-on-low-score") : false;
     const failOnWarn = getInput("fail-on-warn") ? getBooleanInput("fail-on-warn") : false;
     const labelBelowScore = getInput("label-below-score").trim();
+    const commentHeader = getInput("comment-header").trim();
     const rpcUrl = getInput("rpc-url") || void 0;
     if (rpcUrl) {
       let parsedUrl;
@@ -87560,6 +87561,7 @@ function readInputs() {
       failOnLowScore,
       failOnWarn,
       labelBelowScore,
+      commentHeader,
       githubToken
     };
   } catch (error2) {
@@ -89973,8 +89975,13 @@ function formatGitHubApiError(error2, action) {
   }
   return `GitHub API error while ${action}: ${message}`;
 }
-function buildCommentBody(report) {
-  const sections = [MARKER, formatMarkdown(report)];
+function buildCommentBody(report, header) {
+  const sections = [MARKER];
+  const trimmedHeader = header?.trim();
+  if (trimmedHeader) {
+    sections.push(trimmedHeader);
+  }
+  sections.push(formatMarkdown(report));
   const complexity = report.meta?.suggestedComplexity;
   if (complexity) {
     sections.push(`**Suggested Complexity:** ${complexity}`);
@@ -90038,7 +90045,7 @@ async function runIssueMode(inputs, deps) {
   if (inputs.dryRun) {
     actualCore.info(
       `[dry-run] Skipping GitHub comment API calls for issue #${issue2.number ?? "unknown"}. Preview:
-${buildCommentBody(report)}`
+${buildCommentBody(report, inputs.commentHeader)}`
     );
   } else if (inputs.comment) {
     if (!inputs.githubToken && !deps?.octokit) {
@@ -90061,7 +90068,7 @@ ${buildCommentBody(report)}`
       actualCore.setFailed("Issue number missing from context payload.");
       return void 0;
     }
-    const commentBody = buildCommentBody(report);
+    const commentBody = buildCommentBody(report, inputs.commentHeader);
     try {
       const existingCommentId = await findExistingComment(
         actualOctokit,
