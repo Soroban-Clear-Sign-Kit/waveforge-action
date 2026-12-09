@@ -120,6 +120,107 @@ function deserializeLedgerEntry(
   };
 }
 
+export interface RpcRetryOptions {
+  /** Maximum number of retry attempts after the initial call fails. Defaults to 2. */
+  maxRetries?: number;
+  /** Base backoff delay in milliseconds (multiplied by 2^attempt). Defaults to 250ms. */
+  baseDelayMs?: number;
+  /** Injectable sleep function for deterministic unit tests. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+export const DEFAULT_RPC_MAX_RETRIES = 2;
+export const DEFAULT_RPC_BASE_DELAY_MS = 250;
+
+export function isTransientRpcError(err: unknown): boolean {
+  if (!err || typeof err !== "object") {
+    const msg = String(err ?? "").toLowerCase();
+    return /(429|502|503|504|500|timeout|timed out|econnreset|etimedout|eai_again|enotfound|fetch failed|network|rate limit|temporarily unavailable)/i.test(
+      msg,
+    );
+  }
+  const rec = err as {
+    status?: unknown;
+    statusCode?: unknown;
+    code?: unknown;
+    message?: unknown;
+    cause?: unknown;
+  };
+  const status =
+    typeof rec.status === "number"
+      ? rec.status
+      : typeof rec.statusCode === "number"
+        ? rec.statusCode
+        : undefined;
+  if (status !== undefined) {
+    if (status === 429 || (status >= 500 && status <= 599)) {
+      return true;
+    }
+    if (status >= 400 && status < 500) {
+      return false;
+    }
+  }
+  const code = typeof rec.code === "string" ? rec.code.toUpperCase() : "";
+  if (
+    [
+      "ECONNRESET",
+      "ETIMEDOUT",
+      "ECONNREFUSED",
+      "EAI_AGAIN",
+      "ENOTFOUND",
+      "UND_ERR_CONNECT_TIMEOUT",
+      "UND_ERR_HEADERS_TIMEOUT",
+      "UND_ERR_SOCKET",
+    ].includes(code)
+  ) {
+    return true;
+  }
+  const msg = typeof rec.message === "string" ? rec.message : "";
+  if (/(invalid.?argument|bad request|malformed|400|401|403|404|422)/i.test(msg)) {
+    return false;
+  }
+  if (
+    /(429|500|502|503|504|timeout|timed out|econnreset|etimedout|eai_again|enotfound|fetch failed|network|rate limit|too many requests|service unavailable|bad gateway|gateway timeout)/i.test(
+      msg,
+    )
+  ) {
+    return true;
+  }
+  if (rec.cause && rec.cause !== err) {
+    return isTransientRpcError(rec.cause);
+  }
+  return false;
+}
+
+export function createRetryingRpcClient(
+  inner: RpcClientLike,
+  options: RpcRetryOptions = {},
+): RpcClientLike {
+  const maxRetries = Math.max(0, options.maxRetries ?? DEFAULT_RPC_MAX_RETRIES);
+  const baseDelayMs = Math.max(0, options.baseDelayMs ?? DEFAULT_RPC_BASE_DELAY_MS);
+  const sleepFn =
+    options.sleep ??
+    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  return {
+    async getLedgerEntries(...keys) {
+      let attempt = 0;
+      while (true) {
+        try {
+          return await inner.getLedgerEntries(...keys);
+        } catch (err) {
+          if (attempt >= maxRetries || !isTransientRpcError(err)) {
+            throw err;
+          }
+          const delayMs = baseDelayMs * Math.pow(2, attempt);
+          attempt += 1;
+          await sleepFn(delayMs);
+        }
+      }
+    },
+  };
+}
+
 export function createCachedRpcClient(
   inner: RpcClientLike,
   options: RpcCacheOptions,
@@ -237,7 +338,7 @@ export async function runRepoMode(
 
   const checkFn = deps?.runRepoChecks ?? runRepoChecks;
   const cachedRpc = deps?.rpc
-    ? createCachedRpcClient(deps.rpc, {
+    ? createCachedRpcClient(createRetryingRpcClient(deps.rpc), {
         network: inputs.network,
         rpcUrl: inputs.rpcUrl,
         cacheDir: deps.cacheDir,

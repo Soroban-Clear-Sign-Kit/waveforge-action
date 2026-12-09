@@ -7,6 +7,8 @@ import {
   runRepoMode,
   parseFileLine,
   createCachedRpcClient,
+  createRetryingRpcClient,
+  isTransientRpcError,
   type RepoModeDeps,
   type RpcClientLike,
 } from "./repo-mode.js";
@@ -401,5 +403,90 @@ describe("parseFileLine fuzz", () => {
         }
       }
     }
+  });
+});
+
+
+describe("createRetryingRpcClient (#15)", () => {
+  it("recovers after transient HTTP 429/503 errors with exponential backoff", async () => {
+    const delays: number[] = [];
+    let calls = 0;
+    const inner: RpcClientLike = {
+      async getLedgerEntries() {
+        calls += 1;
+        if (calls === 1) {
+          const err = new Error("HTTP 429 Too Many Requests") as Error & { status?: number };
+          err.status = 429;
+          throw err;
+        }
+        if (calls === 2) {
+          const err = new Error("HTTP 503 Service Unavailable") as Error & { status?: number };
+          err.status = 503;
+          throw err;
+        }
+        return { latestLedger: 999, entries: [] };
+      },
+    };
+
+    const client = createRetryingRpcClient(inner, {
+      maxRetries: 2,
+      baseDelayMs: 100,
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+    });
+
+    const res = await client.getLedgerEntries();
+    expect(res.latestLedger).toBe(999);
+    expect(calls).toBe(3);
+    expect(delays).toEqual([100, 200]);
+  });
+
+  it("stops after maxRetries exhaustion on persistent transient failures", async () => {
+    const delays: number[] = [];
+    let calls = 0;
+    const inner: RpcClientLike = {
+      async getLedgerEntries() {
+        calls += 1;
+        throw Object.assign(new Error("fetch failed: ETIMEDOUT"), { code: "ETIMEDOUT" });
+      },
+    };
+
+    const client = createRetryingRpcClient(inner, {
+      maxRetries: 2,
+      baseDelayMs: 50,
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+    });
+
+    await expect(client.getLedgerEntries()).rejects.toThrow("ETIMEDOUT");
+    expect(calls).toBe(3);
+    expect(delays).toEqual([50, 100]);
+  });
+
+  it("does not retry non-transient invalid-argument or 400 errors", async () => {
+    const delays: number[] = [];
+    let calls = 0;
+    const inner: RpcClientLike = {
+      async getLedgerEntries() {
+        calls += 1;
+        throw Object.assign(new Error("Invalid argument: malformed ledger key"), { status: 400 });
+      },
+    };
+
+    const client = createRetryingRpcClient(inner, {
+      maxRetries: 2,
+      baseDelayMs: 50,
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+    });
+
+    await expect(client.getLedgerEntries()).rejects.toThrow("Invalid argument");
+    expect(calls).toBe(1);
+    expect(delays).toEqual([]);
+    expect(isTransientRpcError({ status: 400, message: "Bad Request" })).toBe(false);
+    expect(isTransientRpcError({ status: 503, message: "Service Unavailable" })).toBe(true);
   });
 });
