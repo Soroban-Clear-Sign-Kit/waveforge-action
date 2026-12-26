@@ -89,9 +89,7 @@ function formatGitHubApiError(error: unknown, action: string): string {
 }
 
 export function buildCommentBody(report: Report, header = ""): string {
-  const sections: string[] = [MARKER]; const cleanHeader = header.trim().split(/
-?
-/)[0]; if (cleanHeader) sections.push(cleanHeader); sections.push(formatMarkdown(report));
+  const sections: string[] = [MARKER]; const cleanHeader = header.trim().split(/\r?\n/)[0]; if (cleanHeader) sections.push(cleanHeader); sections.push(formatMarkdown(report));
 
   const complexity = report.meta?.suggestedComplexity;
   if (complexity) {
