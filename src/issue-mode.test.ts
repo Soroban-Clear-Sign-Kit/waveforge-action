@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type * as core from "@actions/core";
-import { runIssueMode, MARKER, WAVEFORGE_VERSION, type IssueModeDeps, type OctokitLike } from "./issue-mode.js";
+import { runIssueMode, buildCommentBody, MARKER, WAVEFORGE_VERSION, type IssueModeDeps, type OctokitLike } from "./issue-mode.js";
 import type { ActionInputs } from "./inputs.js";
 
 describe("runIssueMode", () => {
@@ -92,7 +92,7 @@ describe("runIssueMode", () => {
       failOnLowScore: false,
       failOnWarn: false,
       labelBelowScore: "",
-      githubToken: "ghp_ultra_secret_test_token_9999",
+      githubToken: "ghp_ultra_secret_test_token_9999", commentHeader: "",
     };
   });
 
@@ -367,4 +367,18 @@ describe("runIssueMode", () => {
     });
     expect(mockCore.setFailed).not.toHaveBeenCalled();
   });
+
+
+it("inserts comment header after marker", async () => {
+  await runIssueMode({ ...defaultInputs, commentHeader: "  My header  " }, mockDeps);
+  const body = mockOctokit.rest.issues.createComment.mock.calls[0][0].body as string;
+  expect(body.startsWith(`${MARKER}\n\nMy header`)).toBe(true);
+});
+it("omits blank comment header", async () => {
+  await runIssueMode({ ...defaultInputs, commentHeader: "   " }, mockDeps);
+  const body = mockOctokit.rest.issues.createComment.mock.calls[0][0].body as string;
+  expect(body.startsWith(`${MARKER}\n\n`)).toBe(true);
+  expect(body).not.toContain("My header");
+});
+
 });
