@@ -15,6 +15,7 @@ export interface ActionInputs {
   failOnWarn: boolean;
   labelBelowScore: string;
   githubToken: string;
+  commentHeader: string;
 }
 
 export function readInputs(): ActionInputs | null {
@@ -101,6 +102,7 @@ export function readInputs(): ActionInputs | null {
       failOnWarn,
       labelBelowScore,
       githubToken,
+      commentHeader: core.getInput("comment-header").trim(),
     };
   } catch (error) {
     core.setFailed(error instanceof Error ? error.message : String(error));
