@@ -31,9 +31,18 @@ describe("readInputs", () => {
       failOnLowScore: false,
       failOnWarn: false,
       labelBelowScore: "",
-      githubToken: "",
+      githubToken: "", commentHeader: "",
     });
     expect(core.setFailed).not.toHaveBeenCalled();
+
+
+describe("readInputs comment-header", () => {
+  it("trims the comment-header input", () => {
+    vi.mocked(core.getInput).mockImplementation((name: string) => name === "comment-header" ? "  My header  " : "");
+    const inputs = readInputs();
+    expect(inputs?.commentHeader).toBe("My header");
+  });
+});
   });
 
   it("fails with invalid mode", () => {
@@ -239,7 +248,7 @@ describe("readInputs", () => {
       failOnLowScore: true,
       failOnWarn: false,
       labelBelowScore: "",
-      githubToken: "",
+      githubToken: "", commentHeader: "",
     });
     expect(core.setFailed).not.toHaveBeenCalled();
   });

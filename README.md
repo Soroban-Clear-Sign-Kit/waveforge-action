@@ -87,6 +87,7 @@ jobs:
 | `rpc-url` | Explicit Soroban RPC URL (required when targeting `mainnet` unless `offline: "true"`) | `false` | `""` |
 | `offline` | Skip network RPC calls and mark network checks as skipped | `false` | `"false"` |
 | `comment` | Whether to create or update diagnostic comment on the issue | `false` | `"true"` |
+ | `comment-header` | Optional header line shown after the sticky comment marker | `false` | `""` |
 | `dry-run` | Preview comments and summaries without creating or updating GitHub comments | `false` | `"false"` |
 | `fail-on-low-score` | Fail the workflow step if score is below `min-score` | `false` | `"false"` |
 | `fail-on-warn` | Fail the workflow step if any repository check returns a warning | `false` | `"false"` |

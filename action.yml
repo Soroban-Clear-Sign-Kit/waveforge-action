@@ -27,6 +27,10 @@ inputs:
     description: "Whether to create or update diagnostic comment on the issue"
     required: false
     default: "true"
+comment-header:
+description: "Optional header line shown after the sticky comment marker"
+required: false
+default: ""
   dry-run:
     description: "Preview comments and summaries without creating or updating GitHub comments"
     required: false
